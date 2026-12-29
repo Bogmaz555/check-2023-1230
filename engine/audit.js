@@ -530,7 +530,7 @@
       reasons.push('kategoria produktu nie jest rozstrzygnięta (pytania ' + result.qualification.unresolved.join(', ') + ': brak odpowiedzi, „Nie wiem”, „Częściowo” lub „Nie dotyczy”) — rekomendacja procedury wstrzymana');
     }
     var ru = result.qualification.resultUnresolved || [];
-    if (ru.length && !(result.qualification.unresolved && result.qualification.unresolved.length) && !result.qualification.conflict) {
+    if (ru.length && result.qualification.procedure === 'czesc-a') {
       reasons.push('odpowiedź kwalifikacyjna bez pewnego „Tak” lub „Nie” (pytania ' + ru.join(', ') + ') — procedura wynika z części A, ale odpowiedź wymaga weryfikacji');
     }
     if (result.qualification.modificationUnresolved && result.qualification.modificationUnresolved.length) {
