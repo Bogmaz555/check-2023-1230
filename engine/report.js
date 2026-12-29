@@ -124,6 +124,7 @@
     lines.push(row(['Wskaźnik gotowości (pomocniczy, nie ocena zgodności)', Audit.scoreText(result)]));
     var outOfScope = result.mode === 'poza-zakresem';
     lines.push(row(['Status wyniku', result.risk.provisional ? 'WSTĘPNY' : outOfScope ? 'poza zakresem (do potwierdzenia)' : 'kompletny']));
+    if (result.risk.provisional && !outOfScope) lines.push(row(['Powód wyniku wstępnego', Audit.provisionalText(result)]));
     lines.push(row(['Poziom ryzyka', result.risk.display]));
     lines.push(row(['Uzasadnienie poziomu ryzyka', result.risk.reasons.join(' ')]));
     lines.push(row(['Postęp wypełnienia', result.progress.answered + ' z ' + result.progress.total + ' pytań']));

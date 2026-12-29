@@ -155,7 +155,8 @@ test('Nie dotyczy przy pytaniu kwalifikacyjnym nie daje powiadomień, luk ani wp
   const r = ev({ 6: 'tak', 7: 'nie', 1: 'nd', 2: 'nd', 3: 'nd', 4: 'nd', 5: 'nd', 10: 'nd' });
   assert.equal(r.mode, 'normalny');
   assert.equal(r.score.percent, base.score.percent);
-  assert.equal(r.notices.length, 0);
+  // Jedyne powiadomienie: kategoria nierozstrzygnięta (rekomendacja wstrzymana).
+  assert.deepEqual(r.notices.map((n) => n.id), ['kategoria-nierozstrzygnieta']);
   assert.equal(r.toVerify.length, 0);
 });
 
@@ -187,7 +188,7 @@ test('pytanie 5: automatyczne Nie dotyczy przy pytaniu 4 = Nie, a ręczne Nie do
   assert.equal(ev({ 4: 'nie', 5: 'tak' }).effective['5'], 'nd');
   const r = ev({ 4: 'tak', 5: 'nd' });
   assert.equal(r.effective['5'], 'nd');
-  assert.equal(r.notices.length, 0);
+  assert.ok(!r.notices.some((n) => n.id === 'modyfikacja' || n.id === 'zmiana-nieistotna'));
   assert.deepEqual(r.invalid, []);
 });
 
@@ -344,12 +345,12 @@ test('pytania klasyfikacyjne nie wchodzą do punktacji ani do luk; „Tak” nie
   assert.equal(withClass.gaps.length, 0);
   assert.equal(withClass.redFlags.length, 0);
   assert.ok(withClass.notices.some((n) => n.id === 'kat-a'));
-  assert.ok(withClass.notices.some((n) => n.id === 'kat-b'));
+  assert.ok(!withClass.notices.some((n) => n.id === 'kat-b'), 'przy 2 = Tak nota części B nie jest osobno pokazywana');
   assert.ok(withClass.notices.some((n) => n.id === 'ml'));
 });
 
 test('pytania 2 i 3 = Nie → art. 25 ust. 4 (moduł A)', () => {
-  const r = ev({ 2: 'nie', 3: 'nie' });
+  const r = ev({ 2: 'nie', 3: 'nie', 10: 'nie' });
   const n = r.notices.find((x) => x.id === 'kat-brak');
   assert.ok(n && /art\. 25 ust\. 4/i.test(n.text));
 });
@@ -469,4 +470,103 @@ test('komunikat o wstępności: wymienia kilka powodów naraz', () => {
   assert.ok(t.includes('pytania bez odpowiedzi: 12 z 14'), t);
   assert.ok(t.includes('pytanie 1'), t);
   assert.ok(t.includes('sprzeczna kwalifikacja'), t);
+});
+
+/* ===== Druga recenzja: P1-01, P1-02, P1-03 ===== */
+const Report = require('../engine/report.js');
+
+test('P1-01: 2 = Tak i 3 = Tak — jedna nota z pierwszeństwem art. 25 ust. 2, bez noty części B', () => {
+  const r = ev(full({ 2: 'tak', 3: 'tak', ...all('tak') }));
+  assert.ok(!r.notices.some((n) => n.id === 'kat-b'));
+  const a = r.notices.find((n) => n.id === 'kat-a');
+  assert.ok(a);
+  assert.ok(/przy przynależności do części A stosuje się procedurę z udziałem jednostki notyfikowanej z art\. 25 ust\. 2/.test(a.text));
+  assert.ok(/art\. 25 ust\. 2/.test(a.short) && /ust\. 3/.test(a.short));
+  const csv = Report.toCsv(r, full({ 2: 'tak', 3: 'tak' }), { date: 'x' });
+  assert.ok(csv.includes('przy przynależności do części A stosuje się procedurę'));
+  assert.ok(!csv.includes('Kategoria z załącznika I część B'));
+});
+
+test('P1-01: 2 = Tak, 3 = Tak, 10 = Tak — nota ml nie sugeruje modułu A', () => {
+  const r = ev(full({ 2: 'tak', 3: 'tak', 10: 'tak' }));
+  const ml = r.notices.find((n) => n.id === 'ml');
+  assert.ok(ml && !/moduł A/i.test(ml.text));
+  assert.ok(!r.notices.some((n) => n.id === 'kat-b'));
+});
+
+test('P1-01: 2 nierozstrzygnięte, 3 = Tak — nota części B zawiera zastrzeżenie o części A', () => {
+  const r = ev(full({ 2: 'niewiem', 3: 'tak' }));
+  const b = r.notices.find((n) => n.id === 'kat-b');
+  assert.ok(b && /Pytanie 2 nie jest rozstrzygnięte/.test(b.text) && /art\. 25 ust\. 2/.test(b.text));
+});
+
+test('P1-02: przykład z recenzji — 10 = Nie wiem, wszystko Tak → wstępny, nie ostatecznie niskie, bez noty „moduł A”', () => {
+  const a = full({ 10: 'niewiem', ...all('tak') });
+  const r = ev(a);
+  assert.equal(r.score.percent, 100);
+  assert.equal(r.risk.provisional, true);
+  assert.equal(r.risk.level, 'srednie');
+  assert.ok(r.risk.display.includes('wstępne'));
+  assert.deepEqual(r.qualification.unresolved, ['10']);
+  assert.ok(!r.notices.some((n) => n.id === 'kat-brak'));
+  const n = r.notices.find((x) => x.id === 'kategoria-nierozstrzygnieta');
+  assert.ok(n && /pytania 2 i 3 oraz braku „Tak” na pytanie 10/.test(n.text));
+  assert.ok(/pytania 10/.test(Audit.provisionalText(r)) && /kategoria produktu nie jest rozstrzygnięta/.test(Audit.provisionalText(r)));
+  const csv = Report.toCsv(r, a, { date: 'x' });
+  assert.ok(csv.includes('WSTĘPNY') && csv.includes('Powód wyniku wstępnego') && csv.includes('kategoria produktu nie jest rozstrzygnięta'));
+});
+
+test('P1-02: każdy stan nierozstrzygnięty (Nie wiem, Częściowo, Nie dotyczy, brak) przy 2, 3, 10 wstrzymuje ostateczne niskie', () => {
+  ['2', '3', '10'].forEach((id) => {
+    ['niewiem', 'czesciowo', 'nd', undefined].forEach((v) => {
+      const a = full(all('tak'));
+      if (v === undefined) delete a[id];
+      else a[id] = v;
+      const r = ev(a);
+      const tag = id + '=' + v;
+      assert.equal(r.risk.provisional, true, tag);
+      assert.notEqual(r.risk.level, 'niskie', tag);
+      assert.deepEqual(r.qualification.unresolved, [id], tag);
+      assert.ok(!r.notices.some((n) => n.id === 'kat-brak'), tag);
+      assert.ok(Audit.provisionalText(r).includes('kategoria produktu nie jest rozstrzygnięta'), tag);
+    });
+  });
+});
+
+test('P1-02: pewne Nie na 2, 3, 10 — ostateczne niskie i nota „moduł A” zachowane', () => {
+  const r = ev(full(all('tak')));
+  assert.equal(r.risk.provisional, false);
+  assert.equal(r.risk.level, 'niskie');
+  assert.ok(r.notices.some((n) => n.id === 'kat-brak'));
+  assert.deepEqual(r.qualification.unresolved, []);
+});
+
+test('P1-03: wszystkie obowiązki krytyczne = Nie dotyczy, reszta Tak → 100%, ale wstępnie i z ostrzeżeniem', () => {
+  const a = full({ ...all('tak'), ...all('nd', CRITICAL) });
+  const r = ev(a);
+  assert.equal(r.score.percent, 100);
+  assert.equal(r.score.applicable, 4);
+  assert.equal(r.limitedScope.allCriticalNd, true);
+  assert.equal(r.risk.provisional, true);
+  assert.ok(r.risk.display.includes('wstępne'));
+  assert.ok(r.warnings.some((w) => /Ograniczony zakres samooceny/.test(w) && /wszystkie obowiązki krytyczne/.test(w)));
+  assert.ok(/ograniczony zakres samooceny/.test(Audit.provisionalText(r)));
+  const csv = Report.toCsv(r, a, { date: 'x' });
+  assert.ok(csv.includes('Ograniczony zakres samooceny') && csv.includes('WSTĘPNY'));
+});
+
+test('P1-03: większość pytań punktowanych = Nie dotyczy → ostrzeżenie i wynik wstępny; „Nie dotyczy” nie liczy się jako zero', () => {
+  const a = full({ ...all('tak'), ...all('nd', ['9a', '11', '12', '13', '6']) });
+  const r = ev(a);
+  assert.equal(r.score.percent, 100);
+  assert.equal(r.limitedScope.limited, true);
+  assert.equal(r.risk.provisional, true);
+  assert.ok(r.warnings.some((w) => /5 z 8/.test(w)));
+});
+
+test('P1-03: pojedyncze Nie dotyczy nie uruchamia ostrzeżenia', () => {
+  const r = ev(full({ ...all('tak'), 13: 'nd' }));
+  assert.equal(r.limitedScope.limited, false);
+  assert.equal(r.risk.provisional, false);
+  assert.ok(!r.warnings.some((w) => /Ograniczony zakres/.test(w)));
 });

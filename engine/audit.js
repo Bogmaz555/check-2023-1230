@@ -17,6 +17,12 @@
   var THRESHOLDS = { low: 80, medium: 50 };
   var POINTS = { tak: 1, czesciowo: 0.5, nie: 0, niewiem: 0 };
 
+  var CRITICAL_IDS = QUESTIONS.filter(function (q) {
+    return q.critical;
+  }).map(function (q) {
+    return q.id;
+  });
+
   var NO_DATA_TEXT = 'Dotychczas wszystkie udzielone odpowiedzi to „Nie dotyczy”. Uzupełnij pozostałe pytania.';
 
   var RISK_LABELS = {
@@ -141,9 +147,35 @@
     return eff['10'] === 'tak' && eff['2'] === 'nie';
   }
 
+  /* Pytania kwalifikacyjne wpływające na wybór procedury (2, 3, 10): nierozstrzygnięte przy braku odpowiedzi,
+     „Nie wiem”, „Częściowo” oraz „Nie dotyczy” (uniemożliwia ustalenie kategorii). */
+  var PROCEDURE_QUESTIONS = ['2', '3', '10'];
+
+  function unresolvedQualification(eff) {
+    return PROCEDURE_QUESTIONS.filter(function (id) {
+      var a = eff[id];
+      return a !== 'tak' && a !== 'nie';
+    });
+  }
+
+  var PRECEDENCE_TEXT =
+    ' Pytanie 3 również ma odpowiedź „Tak”, ale przy przynależności do części A stosuje się procedurę z udziałem jednostki notyfikowanej z art. 25 ust. 2; warunkowy moduł A z art. 25 ust. 3 (część B) nie jest wtedy właściwą procedurą.';
+  var PRECEDENCE_SHORT = ' Przy przynależności do części A obowiązuje art. 25 ust. 2, a nie warunkowy moduł A z art. 25 ust. 3.';
+
   function buildNotices(eff) {
     var n = [];
     var conflict = hasQualificationConflict(eff);
+    var unresolved = unresolvedQualification(eff);
+    if (!conflict && unresolved.length) {
+      n.push({
+        id: 'kategoria-nierozstrzygnieta',
+        tone: 'warn',
+        title: 'Kategorię produktu trzeba ustalić — rekomendacja procedury wstrzymana',
+        text: 'Pytania kwalifikacyjne bez rozstrzygnięcia (brak odpowiedzi, „Nie wiem”, „Częściowo” lub „Nie dotyczy”): ' + unresolved.join(', ') + '. Do czasu ustalenia kategorii (załącznik I część A i B, art. 25 ust. 2, 3 i 4) rekomendacja procedury oceny zgodności zależna od tych pytań jest wstrzymana. W szczególności wskazanie „poza częścią A i B — moduł A” wymaga pewnego „Nie” na pytania 2 i 3 oraz braku „Tak” na pytanie 10.',
+        short: 'Kategorię trzeba ustalić (pyt. ' + unresolved.join(', ') + '): rekomendacja procedury wstrzymana; „poza częścią A i B — moduł A” wymaga „Nie” na pyt. 2 i 3 oraz braku „Tak” na pyt. 10.',
+        refs: ['zał. I część A', 'zał. I część B', 'art. 25 ust. 2', 'art. 25 ust. 3', 'art. 25 ust. 4']
+      });
+    }
     if (conflict) {
       n.push({
         id: 'kwalifikacja-sprzeczna',
@@ -169,22 +201,23 @@
         id: 'kat-a',
         tone: 'info',
         title: 'Kategoria z załącznika I część A — procedura z udziałem jednostki notyfikowanej',
-        text: 'Art. 25 ust. 2: producent stosuje jedną z procedur — badanie typu UE (moduł B, załącznik VII) z modułem C (załącznik VIII), pełne zapewnienie jakości (moduł H, załącznik IX) albo weryfikację jednostkową (moduł G, załącznik X). Każda przewiduje udział jednostki notyfikowanej; nie wystarczy wewnętrzna kontrola produkcji.',
-        short: 'Art. 25 ust. 2: procedura z udziałem jednostki notyfikowanej (moduł B z C, H albo G).',
+        text: 'Art. 25 ust. 2: producent stosuje jedną z procedur — badanie typu UE (moduł B, załącznik VII) z modułem C (załącznik VIII), pełne zapewnienie jakości (moduł H, załącznik IX) albo weryfikację jednostkową (moduł G, załącznik X). Każda przewiduje udział jednostki notyfikowanej; nie wystarczy wewnętrzna kontrola produkcji.' + (eff['3'] === 'tak' ? PRECEDENCE_TEXT : ''),
+        short: 'Art. 25 ust. 2: procedura z udziałem jednostki notyfikowanej (moduł B z C, H albo G).' + (eff['3'] === 'tak' ? PRECEDENCE_SHORT : ''),
         refs: ['art. 25 ust. 2', 'zał. I część A']
       });
     }
-    if (!conflict && eff['3'] === 'tak') {
+    if (!conflict && eff['3'] === 'tak' && eff['2'] !== 'tak') {
+      var bPrefix = eff['2'] === 'nie' ? '' : ' Pytanie 2 nie jest rozstrzygnięte: jeśli produkt należy do części A, stosuje się procedurę z udziałem jednostki notyfikowanej z art. 25 ust. 2, a nie moduł A.';
       n.push({
         id: 'kat-b',
         tone: 'info',
         title: 'Kategoria z załącznika I część B — warunek dla wewnętrznej kontroli produkcji',
-        text: 'Art. 25 ust. 3: moduł A (załącznik VI) jest dopuszczalny tylko wtedy, gdy produkt zaprojektowano i wytworzono zgodnie z normami zharmonizowanymi lub wspólnymi specyfikacjami właściwymi dla tej kategorii, obejmującymi wszystkie odpowiednie zasadnicze wymagania. W przeciwnym razie stosuje się moduł B+C, H albo G, czyli z udziałem jednostki notyfikowanej.',
-        short: 'Art. 25 ust. 3: moduł A tylko przy zgodności z normami zharmonizowanymi lub wspólnymi specyfikacjami; inaczej udział jednostki notyfikowanej.',
+        text: 'Art. 25 ust. 3: moduł A (załącznik VI) jest dopuszczalny tylko wtedy, gdy produkt zaprojektowano i wytworzono zgodnie z normami zharmonizowanymi lub wspólnymi specyfikacjami właściwymi dla tej kategorii, obejmującymi wszystkie odpowiednie zasadnicze wymagania. W przeciwnym razie stosuje się moduł B+C, H albo G, czyli z udziałem jednostki notyfikowanej.' + bPrefix,
+        short: 'Art. 25 ust. 3: moduł A tylko przy zgodności z normami zharmonizowanymi lub wspólnymi specyfikacjami; inaczej udział jednostki notyfikowanej.' + (bPrefix ? ' Pyt. 2 nierozstrzygnięte: przy części A obowiązuje art. 25 ust. 2.' : ''),
         refs: ['art. 25 ust. 3', 'zał. I część B']
       });
     }
-    if (!conflict && eff['2'] === 'nie' && eff['3'] === 'nie') {
+    if (!conflict && eff['2'] === 'nie' && eff['3'] === 'nie' && eff['10'] === 'nie') {
       n.push({
         id: 'kat-brak',
         tone: 'info',
@@ -226,8 +259,11 @@
     return n;
   }
 
-  function buildWarnings(eff) {
+  function buildWarnings(eff, limited) {
     var w = [];
+    if (limited && limited.limited) {
+      w.push('Ograniczony zakres samooceny: ' + (limited.allCriticalNd ? 'wszystkie obowiązki krytyczne (pytania 6, 7, 8, 9) mają odpowiedź „Nie dotyczy”' : '„Nie dotyczy” wybrano przy ' + limited.ndCount + ' z ' + limited.scoredTotal + ' pytań punktowanych') + '. Takie pytania są wyłączone z mianownika (nie liczą się jako zero punktów), więc wskaźnik opiera się na mniejszej części obowiązków. Wynik jest wstępny — zweryfikuj zasadność wyłączeń.');
+    }
     if (eff['10'] === 'tak' && (eff['11'] === 'nd' || eff['12'] === 'nd')) {
       w.push('Pytanie 10 ma odpowiedź „Tak”, a pytanie 11 lub 12 — „Nie dotyczy”. Sprawdź, czy maszyna nie ma samozmieniającego się zachowania.');
     }
@@ -264,6 +300,20 @@
     var unanswered = total - answered;
     var gateUnresolved = !outOfScope && eff['1'] !== 'tak';
     var qualificationConflict = !outOfScope && hasQualificationConflict(eff);
+    var qualUnresolved = outOfScope ? [] : unresolvedQualification(eff);
+    var ndCount = 0;
+    obligations.forEach(function (q) {
+      if (eff[q.id] === 'nd') ndCount++;
+    });
+    var allCriticalNd = CRITICAL_IDS.every(function (id) {
+      return eff[id] === 'nd';
+    });
+    var limited = {
+      allCriticalNd: allCriticalNd,
+      ndCount: ndCount,
+      scoredTotal: obligations.length,
+      limited: !outOfScope && applicable > 0 && (allCriticalNd || ndCount * 2 > obligations.length)
+    };
 
     var score = { points: points, applicable: applicable, percent: null, state: 'ok' };
     if (outOfScope) {
@@ -341,6 +391,13 @@
           level = 'srednie';
           risk.reasons.push('Kwalifikacja produktu (pytanie 1) nie jest rozstrzygnięta — poziom niski nie może być ostateczny.');
         }
+        if (level === 'niskie' && qualUnresolved.length && !qualificationConflict) {
+          level = 'srednie';
+          risk.reasons.push('Kategoria produktu nie jest rozstrzygnięta (pytania ' + qualUnresolved.join(', ') + ') — poziom niski nie może być ostateczny.');
+        }
+        if (limited.limited) {
+          risk.reasons.push('Ograniczony zakres samooceny (liczne odpowiedzi „Nie dotyczy”) — wynik wymaga weryfikacji zasadności wyłączeń.');
+        }
         if (level === 'niskie' && qualificationConflict) {
           level = 'srednie';
           risk.reasons.push('Odpowiedzi kwalifikacyjne są sprzeczne (pytania 2 i 10) — poziom niski nie może być ostateczny.');
@@ -349,7 +406,7 @@
       risk.level = level;
       risk.label = RISK_LABELS[level];
     }
-    if (!outOfScope) risk.provisional = unanswered > 0 || gateUnresolved || qualificationConflict;
+    if (!outOfScope) risk.provisional = unanswered > 0 || gateUnresolved || qualificationConflict || qualUnresolved.length > 0 || limited.limited;
     risk.display = risk.level !== 'brak' && risk.provisional ? risk.label + ' (wstępne)' : risk.label;
     var blocks = BLOCKS.map(function (b) {
       var s = blockStats(b, eff);
@@ -372,14 +429,15 @@
         scoredUnanswered: scoredUnanswered,
         unanswered: unanswered
       },
-      qualification: { gateUnresolved: gateUnresolved, conflict: qualificationConflict },
+      qualification: { gateUnresolved: gateUnresolved, conflict: qualificationConflict, unresolved: qualUnresolved },
+      limitedScope: limited,
       score: score,
       risk: risk,
       redFlags: flags,
       gaps: gaps,
       toVerify: verify,
       notices: outOfScope ? [] : buildNotices(eff),
-      warnings: outOfScope ? [] : buildWarnings(eff),
+      warnings: outOfScope ? [] : buildWarnings(eff, limited),
       blocks: blocks
     };
   }
@@ -418,8 +476,14 @@
     if (result.qualification.conflict) {
       reasons.push('sprzeczna kwalifikacja (pytania 2 i 10) — zob. komunikat o ponownej kwalifikacji produktu');
     }
+    if (result.qualification.unresolved && result.qualification.unresolved.length) {
+      reasons.push('kategoria produktu nie jest rozstrzygnięta (pytania ' + result.qualification.unresolved.join(', ') + ': brak odpowiedzi, „Nie wiem”, „Częściowo” lub „Nie dotyczy”) — rekomendacja procedury wstrzymana');
+    }
+    if (result.limitedScope && result.limitedScope.limited) {
+      reasons.push('ograniczony zakres samooceny (' + (result.limitedScope.allCriticalNd ? 'wszystkie obowiązki krytyczne mają „Nie dotyczy”' : 'większość pytań punktowanych ma „Nie dotyczy”') + ') — zweryfikuj zasadność wyłączeń');
+    }
     if (!reasons.length) return 'Wynik wstępny.';
-    var tail = result.progress.unanswered > 0 ? ' Uzupełnij ankietę, aby uzyskać wynik ostateczny.' : ' Rozstrzygnij kwalifikację, aby uzyskać wynik ostateczny.';
+    var tail = result.progress.unanswered > 0 ? ' Uzupełnij ankietę, aby uzyskać wynik ostateczny.' : ' Rozstrzygnij kwalifikację lub zweryfikuj wyłączenia, aby uzyskać wynik ostateczny.';
     return 'Wynik wstępny. Powód: ' + reasons.join('; ') + '.' + tail;
   }
 
