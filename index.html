@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Samoocena gotowości na rozporządzenie maszynowe (UE) 2023/1230</title>
+  <meta name="description" content="Lokalne narzędzie wstępnej samooceny gotowości zakładu i linii produkcyjnej na rozporządzenie maszynowe (UE) 2023/1230.">
+  <link rel="stylesheet" href="./assets/styles.css">
+</head>
+<body>
+  <a class="skip-link no-print" href="#ankieta">Przejdź do ankiety</a>
+
+  <header class="site-header">
+    <h1>Samoocena gotowości na rozporządzenie maszynowe (UE) 2023/1230</h1>
+    <p class="tagline">Wstępna samoocena zakładu i linii produkcyjnej: 14 pytań w 5 blokach, wynik na żywo, lista luk z odwołaniami do przepisów i karta do wydruku.</p>
+  </header>
+
+  <section class="legal-banner" aria-labelledby="legal-title">
+    <h2 id="legal-title" class="sr-only">Status prawny</h2>
+    <p class="fixed-message" id="fixed-message">Od 20 stycznia 2027 r. rozporządzenie (UE) 2023/1230 stosuje się zamiast dyrektywy 2006/42/WE.</p>
+    <p id="transition-note">Rozporządzenie obowiązuje od 19 lipca 2023 r. (art. 54), ale co do zasady stosuje się je od 20 stycznia 2027 r. Do 19 stycznia 2027 r. punktem odniesienia dla wprowadzania maszyn do obrotu pozostaje dyrektywa 2006/42/WE.</p>
+    <p class="hint" id="delegated-note">Czy Komisja przyjęła już akt delegowany na podstawie art. 8 (w brzmieniu nadanym rozporządzeniem (UE) 2026/1744) — obszar do potwierdzenia z doradcą. Pytania bloku 5 opierają się wyłącznie na obecnym tekście załącznika III.</p>
+    <p class="hint">Stan prawny na 29 grudnia 2026 r. Wynik jest wskaźnikiem pomocniczej samooceny, a nie oceną zgodności.</p>
+  </section>
+
+  <noscript>
+    <p class="errors">Do działania ankiety potrzebna jest obsługa JavaScript w przeglądarce. Dane nie opuszczają Twojego komputera.</p>
+  </noscript>
+
+  <div class="layout">
+    <main id="ankieta" class="panel form-panel no-print" aria-labelledby="form-title">
+      <h2 id="form-title">Ankieta</h2>
+      <p class="hint">Odpowiedz na pytania. „Tak” i „Częściowo” dotyczą stanu na dziś. Pytania kwalifikacyjne (1–5 i 10) nie dają punktów — wskazują, jakie zasady mają zastosowanie. Odpowiedzi nie są nigdzie wysyłane.</p>
+      <div id="form-root"></div>
+    </main>
+
+    <aside id="results" class="panel results-panel" aria-labelledby="results-title" aria-live="polite">
+      <h2 id="results-title">Wynik samooceny</h2>
+      <p class="print-only" id="print-meta"></p>
+      <div id="results-body"></div>
+    </aside>
+  </div>
+
+  <footer class="site-footer">
+    <p class="disclaimer" id="disclaimer">„Ten test ma charakter wyłącznie informacyjny i służy wstępnej samoocenie. Nie stanowi porady prawnej ani opinii prawnej, nie jest oceną zgodności w rozumieniu rozporządzenia (UE) 2023/1230 i nie zastępuje oceny producenta, badania przez jednostkę notyfikowaną ani konsultacji z prawnikiem lub specjalistą ds. bezpieczeństwa maszyn. Wynik zależy od odpowiedzi użytkownika i nie przesądza o zgodności konkretnej maszyny. Podstawą pytań jest rozporządzenie Parlamentu Europejskiego i Rady (UE) 2023/1230 z dnia 14 czerwca 2023 r. (Dz.U. UE L 165 z 29.6.2023, s. 1), ze sprostowaniem w Dz.U. UE L 169 z 4.7.2023, s. 35, oraz zmianami wprowadzonymi rozporządzeniami (UE) 2024/2748 i (UE) 2026/1744, a także sprostowaniem z 18.11.2026 (Dz.U. UE L 2026/90989). Rozporządzenie stosuje się od 20 stycznia 2027 r. Stan prawny na 29 grudnia 2026 r. Źródło: EUR-Lex.”</p>
+  </footer>
+
+  <script src="./engine/questions.js"></script>
+  <script src="./engine/audit.js"></script>
+  <script src="./engine/report.js"></script>
+  <script src="./assets/app.js"></script>
+</body>
+</html>

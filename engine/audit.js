@@ -1,0 +1,362 @@
+/* Silnik samooceny: punktacja, poziom ryzyka, czerwone flagi, luki. Bez DOM — działa w przeglądarce i w Node. */
+(function (root, factory) {
+  'use strict';
+  if (typeof module === 'object' && module.exports) {
+    module.exports = factory(require('./questions.js'));
+  } else {
+    root.B3Audit = factory(root.B3Questions);
+  }
+})(typeof self !== 'undefined' ? self : this, function (Data) {
+  'use strict';
+
+  var QUESTIONS = Data.QUESTIONS;
+  var BLOCKS = Data.BLOCKS;
+  var LABELS = Data.ANSWER_LABELS;
+
+  /* Progi poziomu ryzyka wg wskaźnika [%]: od progu włącznie. */
+  var THRESHOLDS = { low: 80, medium: 50 };
+  var POINTS = { tak: 1, czesciowo: 0.5, nie: 0, niewiem: 0 };
+
+  var RISK_LABELS = {
+    wysokie: 'Wysokie',
+    srednie: 'Średnie',
+    niskie: 'Niskie',
+    brak: 'Nie oceniono'
+  };
+
+  function byId(id) {
+    for (var i = 0; i < QUESTIONS.length; i++) if (QUESTIONS[i].id === id) return QUESTIONS[i];
+    return null;
+  }
+
+  function round1(x) {
+    return Math.round(x * 10) / 10;
+  }
+
+  /* Odpowiedzi użytkownika → odpowiedzi obowiązujące (po walidacji i logice warunkowej). */
+  function effectiveAnswers(answers) {
+    var raw = answers || {};
+    var eff = {};
+    var invalid = [];
+    QUESTIONS.forEach(function (q) {
+      var a = raw[q.id];
+      if (a === undefined || a === null || a === '') {
+        eff[q.id] = null;
+      } else if (q.allowed.indexOf(a) === -1) {
+        eff[q.id] = null;
+        invalid.push(q.id);
+      } else {
+        eff[q.id] = a;
+      }
+    });
+    // Pytanie 4 = Nie → pytanie 5 jest „Nie dotyczy” (art. 3 pkt 16: brak zmiany, brak istotnej modyfikacji).
+    QUESTIONS.forEach(function (q) {
+      if (q.autoNaWhen && eff[q.autoNaWhen.id] === q.autoNaWhen.answer) eff[q.id] = 'nd';
+    });
+    return { eff: eff, invalid: invalid };
+  }
+
+  function makeItem(q, answer, group) {
+    return {
+      id: q.id,
+      nr: q.nr,
+      title: q.title,
+      short: q.short,
+      answer: answer,
+      answerLabel: LABELS[answer],
+      critical: q.critical,
+      flag: group === 'flaga',
+      group: group,
+      refs: q.refs.slice(),
+      basis: q.basis,
+      action: q.action || q.check,
+      check: q.check
+    };
+  }
+
+  var GROUP_RANK = { flaga: 0, nie: 1, czesciowo: 2 };
+  var GROUP_LABEL = { flaga: 'Czerwona flaga', nie: 'Nie', czesciowo: 'Częściowo' };
+
+  function numKey(id) {
+    // „9a” ma być bezpośrednio po „9”.
+    var n = parseInt(id, 10);
+    return n * 10 + (/[a-z]$/.test(id) ? 1 : 0);
+  }
+
+  function sortGaps(items) {
+    return items.slice().sort(function (a, b) {
+      if (GROUP_RANK[a.group] !== GROUP_RANK[b.group]) return GROUP_RANK[a.group] - GROUP_RANK[b.group];
+      if (a.critical !== b.critical) return a.critical ? -1 : 1;
+      return numKey(a.id) - numKey(b.id);
+    });
+  }
+
+  function blockStats(block, eff) {
+    var scored = QUESTIONS.filter(function (q) {
+      return q.block === block.id && q.kind === 'obligation';
+    });
+    var s = {
+      id: block.id,
+      short: block.short,
+      title: block.title,
+      scoredCount: scored.length,
+      answered: 0,
+      applicable: 0,
+      points: 0,
+      percent: null,
+      state: 'bez-punktacji',
+      incomplete: false
+    };
+    if (!scored.length) return s;
+    scored.forEach(function (q) {
+      var a = eff[q.id];
+      if (a === null) return;
+      s.answered++;
+      if (a !== 'nd') {
+        s.applicable++;
+        s.points += POINTS[a];
+      }
+    });
+    s.incomplete = s.answered < scored.length;
+    if (s.applicable > 0) {
+      s.state = 'wynik';
+      s.percent = round1((s.points / s.applicable) * 100);
+    } else if (s.answered === scored.length) {
+      s.state = 'nie-dotyczy';
+    } else {
+      s.state = 'brak-odpowiedzi';
+    }
+    return s;
+  }
+
+  function buildNotices(eff) {
+    var n = [];
+    if (eff['2'] === 'tak') {
+      n.push({
+        id: 'kat-a',
+        tone: 'info',
+        title: 'Kategoria z załącznika I część A — procedura z udziałem jednostki notyfikowanej',
+        text: 'Art. 25 ust. 2: producent stosuje jedną z procedur — badanie typu UE (moduł B, załącznik VII) z modułem C (załącznik VIII), pełne zapewnienie jakości (moduł H, załącznik IX) albo weryfikację jednostkową (moduł G, załącznik X). Każda przewiduje udział jednostki notyfikowanej; nie wystarczy wewnętrzna kontrola produkcji.',
+        refs: ['art. 25 ust. 2', 'zał. I część A']
+      });
+    }
+    if (eff['3'] === 'tak') {
+      n.push({
+        id: 'kat-b',
+        tone: 'info',
+        title: 'Kategoria z załącznika I część B — warunek dla wewnętrznej kontroli produkcji',
+        text: 'Art. 25 ust. 3: moduł A (załącznik VI) jest dopuszczalny tylko wtedy, gdy produkt zaprojektowano i wytworzono zgodnie z normami zharmonizowanymi lub wspólnymi specyfikacjami właściwymi dla tej kategorii, obejmującymi wszystkie odpowiednie zasadnicze wymagania. W przeciwnym razie stosuje się moduł B+C, H albo G, czyli z udziałem jednostki notyfikowanej.',
+        refs: ['art. 25 ust. 3', 'zał. I część B']
+      });
+    }
+    if (eff['2'] === 'nie' && eff['3'] === 'nie') {
+      n.push({
+        id: 'kat-brak',
+        tone: 'info',
+        title: 'Produkt poza częścią A i B załącznika I',
+        text: 'Art. 25 ust. 4: jeżeli produkt nie jest wymieniony ani w części A, ani w części B — moduł A.',
+        refs: ['art. 25 ust. 4']
+      });
+    }
+    if (eff['10'] === 'tak') {
+      n.push({
+        id: 'ml',
+        tone: 'info',
+        title: 'Uczenie maszynowe w funkcjach bezpieczeństwa',
+        text: 'Załącznik I część A pkt 5 i 6 oraz art. 25 ust. 2: wymagany udział jednostki notyfikowanej (zob. pytanie 2). Pytania 11 i 12 dotyczą takiej maszyny.',
+        refs: ['zał. I część A pkt 5', 'zał. I część A pkt 6', 'art. 25 ust. 2']
+      });
+    }
+    if (eff['4'] === 'tak' && eff['5'] === 'tak') {
+      n.push({
+        id: 'modyfikacja',
+        tone: 'warn',
+        title: 'Istotna modyfikacja — zakład jest uznawany za producenta',
+        text: 'Art. 18: osobę dokonującą istotnej modyfikacji uznaje się za producenta; podlega obowiązkom producenta z art. 10 (dla całej maszyny albo — jeżeli modyfikacja wpływa na bezpieczeństwo wyłącznie części zespołu maszyn — dla tej części, jak wykazano w ocenie ryzyka), zapewnia zgodność z rozporządzeniem, oświadcza ją na swoją wyłączną odpowiedzialność i stosuje procedurę oceny zgodności z art. 25 ust. 2, 3 i 4. Zakład produkcyjny jest użytkownikiem profesjonalnym (art. 3 pkt 36), więc wyjątek dla użytkownika nieprofesjonalnego go nie dotyczy. Art. 18 stosuje się od 20 stycznia 2027 r.',
+        refs: ['art. 18', 'art. 10', 'art. 25 ust. 2', 'art. 25 ust. 3', 'art. 25 ust. 4', 'art. 3 pkt 36', 'art. 54']
+      });
+    } else if (eff['4'] === 'tak' && eff['5'] === 'nie') {
+      n.push({
+        id: 'zmiana-nieistotna',
+        tone: 'info',
+        title: 'Zmiana niewskazana jako istotna modyfikacja',
+        text: 'Według odpowiedzi zmiana nie spełnia warunków z art. 3 pkt 16 (lit. a lub b), więc art. 18 nie jest tu uruchamiany. Warto utrzymać uzasadnienie tej oceny.',
+        refs: ['art. 3 pkt 16', 'art. 18']
+      });
+    }
+    return n;
+  }
+
+  function buildWarnings(eff) {
+    var w = [];
+    if (eff['10'] === 'tak' && eff['2'] === 'nie') {
+      w.push('Pytanie 10 wskazuje funkcje z uczeniem maszynowym (załącznik I część A pkt 5 i 6), a pytanie 2 ma odpowiedź „Nie”. Sprawdź spójność tych odpowiedzi.');
+    }
+    if (eff['10'] === 'tak' && (eff['11'] === 'nd' || eff['12'] === 'nd')) {
+      w.push('Pytanie 10 ma odpowiedź „Tak”, a pytanie 11 lub 12 — „Nie dotyczy”. Sprawdź, czy maszyna nie ma samozmieniającego się zachowania.');
+    }
+    return w;
+  }
+
+  function evaluate(answers) {
+    var ea = effectiveAnswers(answers);
+    var eff = ea.eff;
+    var outOfScope = eff['1'] === 'nie';
+
+    var total = QUESTIONS.length;
+    var answered = 0;
+    QUESTIONS.forEach(function (q) {
+      if (eff[q.id] !== null) answered++;
+    });
+
+    var obligations = QUESTIONS.filter(function (q) {
+      return q.kind === 'obligation';
+    });
+    var points = 0;
+    var applicable = 0;
+    var scoredAnswered = 0;
+    obligations.forEach(function (q) {
+      var a = eff[q.id];
+      if (a === null) return;
+      scoredAnswered++;
+      if (a !== 'nd') {
+        applicable++;
+        points += POINTS[a];
+      }
+    });
+    var scoredUnanswered = obligations.length - scoredAnswered;
+
+    var score = { points: points, applicable: applicable, percent: null, state: 'ok' };
+    if (outOfScope) {
+      score.state = 'poza-zakresem';
+      score.points = 0;
+      score.applicable = 0;
+    } else if (scoredAnswered === 0) {
+      score.state = 'brak-odpowiedzi';
+    } else if (applicable === 0) {
+      score.state = 'brak-zastosowania';
+    } else {
+      score.percent = round1((points / applicable) * 100);
+    }
+
+    var flags = [];
+    var gapsRaw = [];
+    var verify = [];
+    if (!outOfScope) {
+      QUESTIONS.forEach(function (q) {
+        var a = eff[q.id];
+        if (a === 'niewiem') {
+          var v = makeItem(q, a, 'niewiem');
+          v.flag = false;
+          verify.push(v);
+        }
+        if (q.kind !== 'obligation') return;
+        if (a === 'nie') {
+          var g = makeItem(q, a, q.critical ? 'flaga' : 'nie');
+          gapsRaw.push(g);
+          if (q.critical) flags.push(g);
+        } else if (a === 'czesciowo') {
+          gapsRaw.push(makeItem(q, a, 'czesciowo'));
+        }
+      });
+      verify.sort(function (a, b) {
+        if (a.critical !== b.critical) return a.critical ? -1 : 1;
+        return numKey(a.id) - numKey(b.id);
+      });
+    }
+    var gaps = sortGaps(gapsRaw);
+    var unknownCritical = verify.filter(function (v) {
+      return v.critical;
+    });
+
+    // Poziom ryzyka.
+    var risk = { level: 'brak', label: RISK_LABELS.brak, reasons: [], provisional: false };
+    if (outOfScope) {
+      risk.reasons.push('Pytanie 1 ma odpowiedź „Nie” — rozporządzenie nie ma zastosowania do tego produktu; kwalifikację warto potwierdzić.');
+    } else if (score.state === 'brak-odpowiedzi') {
+      risk.reasons.push('Brak odpowiedzi na pytania o obowiązki.');
+    } else if (score.state === 'brak-zastosowania') {
+      risk.reasons.push('Brak pytań mających zastosowanie.');
+    } else {
+      var level = score.percent >= THRESHOLDS.low ? 'niskie' : score.percent >= THRESHOLDS.medium ? 'srednie' : 'wysokie';
+      risk.reasons.push('Wskaźnik ' + String(score.percent).replace('.', ',') + '% (progi: niskie od ' + THRESHOLDS.low + '%, średnie od ' + THRESHOLDS.medium + '%).');
+      if (flags.length) {
+        level = 'wysokie';
+        risk.reasons.push('Czerwona flaga podnosi poziom ryzyka do najwyższego niezależnie od wskaźnika (liczba flag: ' + flags.length + ').');
+      } else {
+        if (level === 'niskie' && unknownCritical.length) {
+          level = 'srednie';
+          risk.reasons.push('Odpowiedź „Nie wiem” przy obowiązku krytycznym nie pozwala uznać ryzyka za niskie.');
+        }
+        if (level === 'niskie' && scoredUnanswered > 0) {
+          level = 'srednie';
+          risk.reasons.push('Nie odpowiedziano na wszystkie pytania o obowiązki — poziom niski wymaga kompletu odpowiedzi.');
+        }
+      }
+      risk.level = level;
+      risk.label = RISK_LABELS[level];
+      risk.provisional = scoredUnanswered > 0;
+    }
+    var blocks = BLOCKS.map(function (b) {
+      var s = blockStats(b, eff);
+      if (outOfScope && s.state !== 'bez-punktacji') {
+        s.state = 'poza-zakresem';
+        s.percent = null;
+      }
+      return s;
+    });
+
+    return {
+      mode: outOfScope ? 'poza-zakresem' : 'normalny',
+      effective: eff,
+      invalid: ea.invalid,
+      progress: {
+        answered: answered,
+        total: total,
+        scoredAnswered: scoredAnswered,
+        scoredTotal: obligations.length,
+        scoredUnanswered: scoredUnanswered
+      },
+      score: score,
+      risk: risk,
+      redFlags: flags,
+      gaps: gaps,
+      toVerify: verify,
+      notices: outOfScope ? [] : buildNotices(eff),
+      warnings: outOfScope ? [] : buildWarnings(eff),
+      blocks: blocks
+    };
+  }
+
+  function formatPercent(p) {
+    if (p === null || p === undefined) return '—';
+    var s = (Math.round(p * 10) / 10).toString().replace('.', ',');
+    return s + '%';
+  }
+
+  /* Opis stanu wyniku po polsku (do UI, wydruku i CSV). */
+  function scoreText(result) {
+    switch (result.score.state) {
+      case 'poza-zakresem':
+        return 'Wynik nie jest wyliczany (rozporządzenie nie ma zastosowania — do potwierdzenia)';
+      case 'brak-odpowiedzi':
+        return 'Brak odpowiedzi na pytania o obowiązki';
+      case 'brak-zastosowania':
+        return 'Brak pytań mających zastosowanie';
+      default:
+        return formatPercent(result.score.percent);
+    }
+  }
+
+  return {
+    THRESHOLDS: THRESHOLDS,
+    POINTS: POINTS,
+    GROUP_LABEL: GROUP_LABEL,
+    RISK_LABELS: RISK_LABELS,
+    evaluate: evaluate,
+    effectiveAnswers: effectiveAnswers,
+    formatPercent: formatPercent,
+    scoreText: scoreText,
+    questionById: byId
+  };
+});
