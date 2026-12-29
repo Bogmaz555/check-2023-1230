@@ -448,3 +448,25 @@ test('stały komunikat o stosowaniu rozporządzenia', () => {
   assert.ok(Data.TRANSITION_NOTE.includes('19 stycznia 2027'));
   assert.ok(Data.TRANSITION_NOTE.includes('2006/42/WE'));
 });
+
+test('komunikat o wstępności: komplet 14 odpowiedzi ze sprzeczną kwalifikacją nie mówi o 0 brakujących', () => {
+  const a = {};
+  Data.QUESTIONS.forEach((q) => { a[q.id] = 'tak'; });
+  a[2] = 'nie';
+  a[10] = 'tak';
+  const r = ev(a);
+  assert.equal(r.progress.unanswered, 0);
+  assert.equal(r.risk.provisional, true);
+  const t = Audit.provisionalText(r);
+  assert.ok(!/bez odpowiedzi/.test(t), t);
+  assert.ok(!/\b0 z 14/.test(t), t);
+  assert.ok(t.includes('sprzeczna kwalifikacja'), t);
+  assert.ok(!t.includes('Uzupełnij ankietę'), t);
+});
+
+test('komunikat o wstępności: wymienia kilka powodów naraz', () => {
+  const t = Audit.provisionalText(ev({ 10: 'tak', 2: 'nie' }));
+  assert.ok(t.includes('pytania bez odpowiedzi: 12 z 14'), t);
+  assert.ok(t.includes('pytanie 1'), t);
+  assert.ok(t.includes('sprzeczna kwalifikacja'), t);
+});

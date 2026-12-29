@@ -219,7 +219,7 @@
 
     if (r.risk.provisional && r.mode !== 'poza-zakresem') {
       body.appendChild(
-        el('p', { class: 'warnings prov', role: 'status', text: 'Wynik wstępny. Pytania bez odpowiedzi: ' + r.progress.unanswered + ' z ' + r.progress.total + (r.qualification.gateUnresolved ? '; kwalifikacja produktu (pytanie 1) nie jest rozstrzygnięta' : '') + '. Uzupełnij ankietę, aby uzyskać wynik ostateczny.' })
+        el('p', { class: 'warnings prov', role: 'status', text: Audit.provisionalText(r) })
       );
     }
     if (r.score.state === 'ok' && r.progress.scoredUnanswered > 0) {

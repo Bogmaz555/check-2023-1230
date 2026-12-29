@@ -406,7 +406,25 @@
     }
   }
 
+  /* Komunikat o wstępności wyniku z rzeczywistymi powodami (UI i wydruk). */
+  function provisionalText(result) {
+    var reasons = [];
+    if (result.progress.unanswered > 0) {
+      reasons.push('pytania bez odpowiedzi: ' + result.progress.unanswered + ' z ' + result.progress.total);
+    }
+    if (result.qualification.gateUnresolved) {
+      reasons.push('kwalifikacja produktu (pytanie 1) nie jest rozstrzygnięta');
+    }
+    if (result.qualification.conflict) {
+      reasons.push('sprzeczna kwalifikacja (pytania 2 i 10) — zob. komunikat o ponownej kwalifikacji produktu');
+    }
+    if (!reasons.length) return 'Wynik wstępny.';
+    var tail = result.progress.unanswered > 0 ? ' Uzupełnij ankietę, aby uzyskać wynik ostateczny.' : ' Rozstrzygnij kwalifikację, aby uzyskać wynik ostateczny.';
+    return 'Wynik wstępny. Powód: ' + reasons.join('; ') + '.' + tail;
+  }
+
   return {
+    provisionalText: provisionalText,
     THRESHOLDS: THRESHOLDS,
     POINTS: POINTS,
     GROUP_LABEL: GROUP_LABEL,
