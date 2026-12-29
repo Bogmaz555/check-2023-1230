@@ -152,10 +152,31 @@
   var PROCEDURE_QUESTIONS = ['2', '3', '10'];
 
   function unresolvedQualification(eff) {
+    // Część A ustalona jednoznacznie (pytanie 2 = Tak) rozstrzyga kategorię — pytania 3 i 10 nie zmieniają procedury.
+    if (eff['2'] === 'tak') return [];
     return PROCEDURE_QUESTIONS.filter(function (id) {
       var a = eff[id];
       return a !== 'tak' && a !== 'nie';
     });
+  }
+
+  /* Istotna modyfikacja: nierozstrzygnięta, gdy pytanie 4 nie ma pewnej odpowiedzi (Tak/Nie) albo pytanie 4 = Tak,
+     a pytanie 5 nie ma pewnej odpowiedzi. Przy 4 = Nie automatyczne „Nie dotyczy” w pytaniu 5 jest rozstrzygnięciem. */
+  function unresolvedModification(eff) {
+    var a4 = eff['4'];
+    if (a4 !== 'tak' && a4 !== 'nie') return ['4'];
+    if (a4 === 'tak' && eff['5'] !== 'tak' && eff['5'] !== 'nie') return ['5'];
+    return [];
+  }
+
+  /* Jeden stan procedury oceny zgodności, z którego powstają wszystkie noty o kategorii. */
+  function procedureState(eff) {
+    if (eff['1'] !== 'tak') return 'zakres-nierozstrzygniety';
+    if (hasQualificationConflict(eff)) return 'sprzeczna';
+    if (eff['2'] === 'tak') return 'czesc-a';
+    if (unresolvedQualification(eff).length) return 'nierozstrzygnieta';
+    if (eff['3'] === 'tak') return 'czesc-b';
+    return 'poza-zalacznikiem';
   }
 
   var PRECEDENCE_TEXT =
@@ -164,9 +185,20 @@
 
   function buildNotices(eff) {
     var n = [];
-    var conflict = hasQualificationConflict(eff);
+    var state = procedureState(eff);
     var unresolved = unresolvedQualification(eff);
-    if (!conflict && unresolved.length) {
+    if (state === 'zakres-nierozstrzygniety') {
+      n.push({
+        id: 'kwalifikacja-niepewna',
+        tone: 'warn',
+        title: 'Kwalifikację produktu trzeba potwierdzić — rekomendacje pojawią się po odpowiedzi „Tak” w pytaniu 1',
+        text: 'Pytanie 1 nie ma odpowiedzi „Tak” (brak odpowiedzi, „Nie wiem”, „Częściowo” lub „Nie dotyczy”): produkt nie jest uznany za poza zakresem rozporządzenia, ale kwalifikacja (art. 2 ust. 1, art. 3 pkt 1, 3 i 10) nie jest potwierdzona. Do czasu potwierdzenia, że produkt podlega rozporządzeniu, aplikacja nie pokazuje rekomendacji procedury oceny zgodności ani not o kategorii produktu; pojawią się po odpowiedzi „Tak” w pytaniu 1. Wynik traktuj ostrożnie.',
+        short: 'Kwalifikacja (art. 2 ust. 1, art. 3 pkt 1, 3 i 10) niepotwierdzona: rekomendacje procedury pojawią się po odpowiedzi „Tak” w pytaniu 1.',
+        refs: ['art. 2 ust. 1', 'art. 3 pkt 1', 'art. 3 pkt 3', 'art. 3 pkt 10']
+      });
+      return n;
+    }
+    if (state === 'nierozstrzygnieta') {
       n.push({
         id: 'kategoria-nierozstrzygnieta',
         tone: 'warn',
@@ -176,7 +208,7 @@
         refs: ['zał. I część A', 'zał. I część B', 'art. 25 ust. 2', 'art. 25 ust. 3', 'art. 25 ust. 4']
       });
     }
-    if (conflict) {
+    if (state === 'sprzeczna') {
       n.push({
         id: 'kwalifikacja-sprzeczna',
         tone: 'warn',
@@ -186,17 +218,7 @@
         refs: ['zał. I część A pkt 5', 'zał. I część A pkt 6', 'art. 25 ust. 2']
       });
     }
-    if (eff['1'] === 'czesciowo') {
-      n.push({
-        id: 'kwalifikacja-niepewna',
-        tone: 'warn',
-        title: 'Kwalifikację produktu trzeba doprecyzować',
-        text: 'Pytanie 1 ma odpowiedź „Częściowo”: produkt nie jest uznany za poza zakresem rozporządzenia, ale kwalifikacja (art. 2 ust. 1, art. 3 pkt 1, 3 i 10) wymaga doprecyzowania. Do czasu ustalenia kwalifikacji traktuj wynik ostrożnie.',
-        short: 'Kwalifikacja produktu (art. 2 ust. 1, art. 3 pkt 1, 3 i 10) wymaga doprecyzowania.',
-        refs: ['art. 2 ust. 1', 'art. 3 pkt 1', 'art. 3 pkt 3', 'art. 3 pkt 10']
-      });
-    }
-    if (!conflict && eff['2'] === 'tak') {
+    if (state === 'czesc-a') {
       n.push({
         id: 'kat-a',
         tone: 'info',
@@ -206,18 +228,17 @@
         refs: ['art. 25 ust. 2', 'zał. I część A']
       });
     }
-    if (!conflict && eff['3'] === 'tak' && eff['2'] !== 'tak') {
-      var bPrefix = eff['2'] === 'nie' ? '' : ' Pytanie 2 nie jest rozstrzygnięte: jeśli produkt należy do części A, stosuje się procedurę z udziałem jednostki notyfikowanej z art. 25 ust. 2, a nie moduł A.';
+    if (state === 'czesc-b') {
       n.push({
         id: 'kat-b',
         tone: 'info',
         title: 'Kategoria z załącznika I część B — warunek dla wewnętrznej kontroli produkcji',
-        text: 'Art. 25 ust. 3: moduł A (załącznik VI) jest dopuszczalny tylko wtedy, gdy produkt zaprojektowano i wytworzono zgodnie z normami zharmonizowanymi lub wspólnymi specyfikacjami właściwymi dla tej kategorii, obejmującymi wszystkie odpowiednie zasadnicze wymagania. W przeciwnym razie stosuje się moduł B+C, H albo G, czyli z udziałem jednostki notyfikowanej.' + bPrefix,
-        short: 'Art. 25 ust. 3: moduł A tylko przy zgodności z normami zharmonizowanymi lub wspólnymi specyfikacjami; inaczej udział jednostki notyfikowanej.' + (bPrefix ? ' Pyt. 2 nierozstrzygnięte: przy części A obowiązuje art. 25 ust. 2.' : ''),
+        text: 'Art. 25 ust. 3: moduł A (załącznik VI) jest dopuszczalny tylko wtedy, gdy produkt zaprojektowano i wytworzono zgodnie z normami zharmonizowanymi lub wspólnymi specyfikacjami właściwymi dla tej kategorii, obejmującymi wszystkie odpowiednie zasadnicze wymagania. W przeciwnym razie stosuje się moduł B+C, H albo G, czyli z udziałem jednostki notyfikowanej.',
+        short: 'Art. 25 ust. 3: moduł A tylko przy zgodności z normami zharmonizowanymi lub wspólnymi specyfikacjami; inaczej udział jednostki notyfikowanej (moduł B z C, H albo G).',
         refs: ['art. 25 ust. 3', 'zał. I część B']
       });
     }
-    if (!conflict && eff['2'] === 'nie' && eff['3'] === 'nie' && eff['10'] === 'nie') {
+    if (state === 'poza-zalacznikiem') {
       n.push({
         id: 'kat-brak',
         tone: 'info',
@@ -227,7 +248,7 @@
         refs: ['art. 25 ust. 4']
       });
     }
-    if (!conflict && eff['10'] === 'tak') {
+    if (state === 'czesc-a' && eff['10'] === 'tak') {
       n.push({
         id: 'ml',
         tone: 'info',
@@ -235,6 +256,16 @@
         text: 'Załącznik I część A pkt 5 i 6 oraz art. 25 ust. 2: wymagany udział jednostki notyfikowanej (zob. pytanie 2). Pytania 11 i 12 dotyczą takiej maszyny.',
         short: 'Zał. I część A pkt 5 i 6 oraz art. 25 ust. 2: wymagany udział jednostki notyfikowanej.',
         refs: ['zał. I część A pkt 5', 'zał. I część A pkt 6', 'art. 25 ust. 2']
+      });
+    }
+    if (unresolvedModification(eff).length) {
+      n.push({
+        id: 'modyfikacja-nierozstrzygnieta',
+        tone: 'warn',
+        title: 'Istotną modyfikację trzeba rozstrzygnąć',
+        text: 'Pytanie ' + unresolvedModification(eff)[0] + ' nie ma pewnej odpowiedzi („Tak” lub „Nie”). Do czasu rozstrzygnięcia, czy zmiana jest istotną modyfikacją (art. 3 pkt 16), wynik jest wstępny, a poziom „Niskie” nie może być ostateczny.',
+        short: 'Art. 3 pkt 16: istotna modyfikacja nierozstrzygnięta (pyt. ' + unresolvedModification(eff)[0] + ') — wynik wstępny.',
+        refs: ['art. 3 pkt 16', 'art. 18']
       });
     }
     if (eff['4'] === 'tak' && eff['5'] === 'tak') {
@@ -301,6 +332,7 @@
     var gateUnresolved = !outOfScope && eff['1'] !== 'tak';
     var qualificationConflict = !outOfScope && hasQualificationConflict(eff);
     var qualUnresolved = outOfScope ? [] : unresolvedQualification(eff);
+    var modUnresolved = outOfScope ? [] : unresolvedModification(eff);
     var ndCount = 0;
     obligations.forEach(function (q) {
       if (eff[q.id] === 'nd') ndCount++;
@@ -395,6 +427,10 @@
           level = 'srednie';
           risk.reasons.push('Kategoria produktu nie jest rozstrzygnięta (pytania ' + qualUnresolved.join(', ') + ') — poziom niski nie może być ostateczny.');
         }
+        if (level === 'niskie' && modUnresolved.length) {
+          level = 'srednie';
+          risk.reasons.push('Istotna modyfikacja nie jest rozstrzygnięta (pytanie ' + modUnresolved[0] + ') — poziom niski nie może być ostateczny.');
+        }
         if (limited.limited) {
           risk.reasons.push('Ograniczony zakres samooceny (liczne odpowiedzi „Nie dotyczy”) — wynik wymaga weryfikacji zasadności wyłączeń.');
         }
@@ -406,7 +442,7 @@
       risk.level = level;
       risk.label = RISK_LABELS[level];
     }
-    if (!outOfScope) risk.provisional = unanswered > 0 || gateUnresolved || qualificationConflict || qualUnresolved.length > 0 || limited.limited;
+    if (!outOfScope) risk.provisional = unanswered > 0 || gateUnresolved || qualificationConflict || qualUnresolved.length > 0 || modUnresolved.length > 0 || limited.limited;
     risk.display = risk.level !== 'brak' && risk.provisional ? risk.label + ' (wstępne)' : risk.label;
     var blocks = BLOCKS.map(function (b) {
       var s = blockStats(b, eff);
@@ -429,7 +465,7 @@
         scoredUnanswered: scoredUnanswered,
         unanswered: unanswered
       },
-      qualification: { gateUnresolved: gateUnresolved, conflict: qualificationConflict, unresolved: qualUnresolved },
+      qualification: { gateUnresolved: gateUnresolved, conflict: qualificationConflict, unresolved: qualUnresolved, modificationUnresolved: modUnresolved, procedure: outOfScope ? null : procedureState(eff) },
       limitedScope: limited,
       score: score,
       risk: risk,
@@ -456,9 +492,9 @@
       case 'brak-odpowiedzi':
         return 'Brak odpowiedzi na pytania o obowiązki';
       case 'brak-zastosowania':
-        return 'Brak pytań mających zastosowanie';
+        return 'Brak pytań mających zastosowanie' + (result.progress.unanswered > 0 ? ' (wszystkie pytania o obowiązki mają „Nie dotyczy”, ale ankieta jest niepełna: bez odpowiedzi ' + result.progress.unanswered + ' z ' + result.progress.total + ' pytań)' : '');
       case 'brak-danych':
-        return 'Brak danych — ' + NO_DATA_TEXT;
+        return 'Brak danych — ' + NO_DATA_TEXT + ' (pytania o obowiązki bez odpowiedzi: ' + result.progress.scoredUnanswered + ' z ' + result.progress.scoredTotal + ')';
       default:
         return formatPercent(result.score.percent);
     }
@@ -478,6 +514,9 @@
     }
     if (result.qualification.unresolved && result.qualification.unresolved.length) {
       reasons.push('kategoria produktu nie jest rozstrzygnięta (pytania ' + result.qualification.unresolved.join(', ') + ': brak odpowiedzi, „Nie wiem”, „Częściowo” lub „Nie dotyczy”) — rekomendacja procedury wstrzymana');
+    }
+    if (result.qualification.modificationUnresolved && result.qualification.modificationUnresolved.length) {
+      reasons.push('istotna modyfikacja nie jest rozstrzygnięta (pytanie ' + result.qualification.modificationUnresolved[0] + ': brak pewnej odpowiedzi „Tak” lub „Nie”)');
     }
     if (result.limitedScope && result.limitedScope.limited) {
       reasons.push('ograniczony zakres samooceny (' + (result.limitedScope.allCriticalNd ? 'wszystkie obowiązki krytyczne mają „Nie dotyczy”' : 'większość pytań punktowanych ma „Nie dotyczy”') + ') — zweryfikuj zasadność wyłączeń');

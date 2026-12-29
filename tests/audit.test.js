@@ -112,7 +112,8 @@ test('wszystkie odpowiedzi Nie dotyczy: brak pytań mających zastosowanie, bez 
   const r = ev(full(all('nd')));
   assert.equal(r.score.percent, null);
   assert.equal(r.score.state, 'brak-zastosowania');
-  assert.equal(Audit.scoreText(r), 'Brak pytań mających zastosowanie');
+  assert.ok(Audit.scoreText(r).startsWith('Brak pytań mających zastosowanie'));
+  assert.equal(Audit.scoreText(ev(full(all('nd')))), 'Brak pytań mających zastosowanie');
   assert.ok(!/NaN|0%/.test(Audit.scoreText(r)));
   assert.equal(r.risk.level, 'brak');
   assert.ok(r.risk.reasons.join(' ').includes('Brak pytań mających zastosowanie'));
@@ -141,7 +142,7 @@ test('wszystkie 8 pytań punktowanych = Nie dotyczy: „Brak pytań mających za
   const r = ev(all('nd'));
   assert.equal(r.score.state, 'brak-zastosowania');
   assert.equal(r.score.percent, null);
-  assert.equal(Audit.scoreText(r), 'Brak pytań mających zastosowanie');
+  assert.ok(Audit.scoreText(r).startsWith('Brak pytań mających zastosowanie'));
   assert.equal(r.risk.level, 'brak');
   assert.equal(r.risk.label, 'Nie oceniono');
   assert.equal(r.redFlags.length, 0);
@@ -155,8 +156,10 @@ test('Nie dotyczy przy pytaniu kwalifikacyjnym nie daje powiadomień, luk ani wp
   const r = ev({ 6: 'tak', 7: 'nie', 1: 'nd', 2: 'nd', 3: 'nd', 4: 'nd', 5: 'nd', 10: 'nd' });
   assert.equal(r.mode, 'normalny');
   assert.equal(r.score.percent, base.score.percent);
-  // Jedyne powiadomienie: kategoria nierozstrzygnięta (rekomendacja wstrzymana).
-  assert.deepEqual(r.notices.map((n) => n.id), ['kategoria-nierozstrzygnieta']);
+  // Pytanie 1 = Nie dotyczy: jedyna nota to wstrzymanie rekomendacji do potwierdzenia kwalifikacji.
+  assert.deepEqual(r.notices.map((n) => n.id), ['kwalifikacja-niepewna']);
+  const r2 = ev({ 6: 'tak', 7: 'nie', 1: 'tak', 2: 'nd', 3: 'nd', 4: 'nd', 5: 'nd', 10: 'nd' });
+  assert.deepEqual(r2.notices.map((n) => n.id), ['kategoria-nierozstrzygnieta', 'modyfikacja-nierozstrzygnieta']);
   assert.equal(r.toVerify.length, 0);
 });
 
@@ -177,10 +180,11 @@ test('Częściowo przy pytaniu kwalifikacyjnym: do weryfikacji z opisem, bez pun
 
 test('pytanie 1 = Częściowo: produkt nie jest poza zakresem, jest uwaga o doprecyzowaniu kwalifikacji', () => {
   const r = ev({ 1: 'czesciowo', 6: 'tak' });
+  assert.deepEqual(r.notices.map((x) => x.id), ['kwalifikacja-niepewna']);
   assert.equal(r.mode, 'normalny');
   assert.equal(r.score.percent, 100);
   const n = r.notices.find((x) => x.id === 'kwalifikacja-niepewna');
-  assert.ok(n && /doprecyzowa/.test(n.text));
+  assert.ok(n && /potwierdz/.test(n.text));
   assert.ok(r.toVerify.some((v) => v.id === '1'));
 });
 
@@ -324,7 +328,7 @@ test('logika warunkowa: pytanie 4 = Nie → pytanie 5 = Nie dotyczy (nawet gdy p
 });
 
 test('istotna modyfikacja: 4 = Tak i 5 = Tak → powiadomienie o art. 18; 5 = Nie → brak', () => {
-  const t = ev({ 4: 'tak', 5: 'tak' });
+  const t = ev({ 1: 'tak', 4: 'tak', 5: 'tak' });
   const n = t.notices.find((x) => x.id === 'modyfikacja');
   assert.ok(n);
   assert.ok(n.text.includes('Art. 18'));
@@ -332,14 +336,14 @@ test('istotna modyfikacja: 4 = Tak i 5 = Tak → powiadomienie o art. 18; 5 = Ni
   // powiadomienie nie zmienia punktacji ani poziomu ryzyka
   assert.equal(t.redFlags.length, 0);
   assert.equal(t.score.state, 'brak-odpowiedzi');
-  const f = ev({ 4: 'tak', 5: 'nie' });
+  const f = ev({ 1: 'tak', 4: 'tak', 5: 'nie' });
   assert.equal(f.notices.find((x) => x.id === 'modyfikacja'), undefined);
   assert.ok(f.notices.find((x) => x.id === 'zmiana-nieistotna'));
 });
 
 test('pytania klasyfikacyjne nie wchodzą do punktacji ani do luk; „Tak” nie jest brakiem', () => {
   const base = ev({ 6: 'tak', 7: 'tak' });
-  const withClass = ev({ 6: 'tak', 7: 'tak', 2: 'tak', 3: 'tak', 10: 'tak', 4: 'tak', 5: 'tak' });
+  const withClass = ev({ 1: 'tak', 6: 'tak', 7: 'tak', 2: 'tak', 3: 'tak', 10: 'tak', 4: 'tak', 5: 'tak' });
   assert.equal(withClass.score.percent, base.score.percent);
   assert.equal(withClass.score.applicable, 2);
   assert.equal(withClass.gaps.length, 0);
@@ -350,7 +354,7 @@ test('pytania klasyfikacyjne nie wchodzą do punktacji ani do luk; „Tak” nie
 });
 
 test('pytania 2 i 3 = Nie → art. 25 ust. 4 (moduł A)', () => {
-  const r = ev({ 2: 'nie', 3: 'nie', 10: 'nie' });
+  const r = ev({ 1: 'tak', 2: 'nie', 3: 'nie', 10: 'nie' });
   const n = r.notices.find((x) => x.id === 'kat-brak');
   assert.ok(n && /art\. 25 ust\. 4/i.test(n.text));
 });
@@ -403,7 +407,7 @@ test('bloki: bez odpowiedzi, w całości Nie dotyczy, kwalifikacyjne bez punktac
 });
 
 test('spójność: pytanie 10 = Tak przy pytaniu 2 = Nie daje jeden komunikat o ponownej kwalifikacji', () => {
-  const c = ev({ 10: 'tak', 2: 'nie' });
+  const c = ev({ 1: 'tak', 10: 'tak', 2: 'nie' });
   assert.equal(c.notices.filter((n) => n.id === 'kwalifikacja-sprzeczna').length, 1);
   assert.equal(c.qualification.conflict, true);
   assert.equal(ev({ 10: 'tak', 2: 'tak' }).qualification.conflict, false);
@@ -411,7 +415,7 @@ test('spójność: pytanie 10 = Tak przy pytaniu 2 = Nie daje jeden komunikat o 
 });
 
 test('P1-03: 2 = Nie, 3 = Nie, 10 = Tak — wstrzymane sprzeczne rekomendacje procedury', () => {
-  const r = ev({ 2: 'nie', 3: 'nie', 10: 'tak' });
+  const r = ev({ 1: 'tak', 2: 'nie', 3: 'nie', 10: 'tak' });
   const ids = r.notices.map((n) => n.id);
   assert.ok(ids.includes('kwalifikacja-sprzeczna'));
   ['kat-brak', 'ml', 'kat-a', 'kat-b'].forEach((id) => assert.ok(!ids.includes(id), id));
@@ -494,10 +498,9 @@ test('P1-01: 2 = Tak, 3 = Tak, 10 = Tak — nota ml nie sugeruje modułu A', () 
   assert.ok(!r.notices.some((n) => n.id === 'kat-b'));
 });
 
-test('P1-01: 2 nierozstrzygnięte, 3 = Tak — nota części B zawiera zastrzeżenie o części A', () => {
+test('P1-02 (trzecia recenzja): 2 nierozstrzygnięte, 3 = Tak — brak kat-b, tylko nota o wstrzymaniu', () => {
   const r = ev(full({ 2: 'niewiem', 3: 'tak' }));
-  const b = r.notices.find((n) => n.id === 'kat-b');
-  assert.ok(b && /Pytanie 2 nie jest rozstrzygnięte/.test(b.text) && /art\. 25 ust\. 2/.test(b.text));
+  assert.deepEqual(r.notices.map((n) => n.id), ['kategoria-nierozstrzygnieta']);
 });
 
 test('P1-02: przykład z recenzji — 10 = Nie wiem, wszystko Tak → wstępny, nie ostatecznie niskie, bez noty „moduł A”', () => {
@@ -569,4 +572,106 @@ test('P1-03: pojedyncze Nie dotyczy nie uruchamia ostrzeżenia', () => {
   assert.equal(r.limitedScope.limited, false);
   assert.equal(r.risk.provisional, false);
   assert.ok(!r.warnings.some((w) => /Ograniczony zakres/.test(w)));
+});
+
+// ---- Trzecia recenzja ----
+const RECOMMENDATIONS = ['kat-a', 'kat-b', 'kat-brak', 'ml'];
+const ids = (r) => r.notices.map((n) => n.id);
+
+test('R3-1: pytanie 1 nierozstrzygnięte — jedna nota, bez rekomendacji procedury i not o kategorii', () => {
+  [undefined, 'niewiem', 'czesciowo', 'nd'].forEach((g) => {
+    const a = Object.assign({ 2: 'nie', 3: 'nie', 4: 'tak', 5: 'tak', 10: 'nie' }, g ? { 1: g } : {});
+    const r = ev(a);
+    assert.deepEqual(ids(r), ['kwalifikacja-niepewna'], String(g));
+    assert.match(r.notices[0].text, /pytani\w* 1/);
+    assert.equal(r.risk.provisional, true);
+  });
+  const a = { 1: 'niewiem', 2: 'tak', 3: 'tak', 10: 'tak' };
+  assert.deepEqual(ids(ev(a)), ['kwalifikacja-niepewna']);
+  assert.ok(ids(ev(Object.assign({}, a, { 1: 'tak' }))).includes('kat-a'));
+});
+
+test('R3-2: jeden stan procedury — spójne noty dla każdej kombinacji pytań 2, 3, 10', () => {
+  const vals = [undefined, 'tak', 'nie', 'niewiem', 'czesciowo', 'nd'];
+  vals.forEach((v2) => vals.forEach((v3) => vals.forEach((v10) => {
+    const a = { 1: 'tak', 4: 'nie' };
+    if (v2) a[2] = v2;
+    if (v3) a[3] = v3;
+    if (v10) a[10] = v10;
+    const r = ev(a);
+    const got = ids(r);
+    const tag = JSON.stringify([v2, v3, v10]);
+    const rec = got.filter((i) => RECOMMENDATIONS.includes(i));
+    const st = r.qualification.procedure;
+    if (v2 === 'tak') {
+      assert.equal(st, 'czesc-a', tag);
+      assert.deepEqual(rec, v10 === 'tak' ? ['kat-a', 'ml'] : ['kat-a'], tag);
+    } else if (v10 === 'tak' && v2 === 'nie') {
+      assert.equal(st, 'sprzeczna', tag);
+      assert.deepEqual(rec, [], tag);
+      assert.ok(got.includes('kwalifikacja-sprzeczna'), tag);
+    } else if (v2 === 'nie' && v3 === 'nie' && v10 === 'nie') {
+      assert.equal(st, 'poza-zalacznikiem', tag);
+      assert.deepEqual(rec, ['kat-brak'], tag);
+    } else if (v2 === 'nie' && v3 === 'tak' && v10 === 'nie') {
+      assert.equal(st, 'czesc-b', tag);
+      assert.deepEqual(rec, ['kat-b'], tag);
+    } else {
+      assert.equal(st, 'nierozstrzygnieta', tag);
+      assert.deepEqual(rec, [], tag);
+      assert.ok(got.includes('kategoria-nierozstrzygnieta'), tag);
+      assert.equal(r.risk.provisional, true, tag);
+    }
+  })));
+});
+
+test('R3-2: przykłady z recenzji i warunek modułu A w skróconej nocie części B', () => {
+  assert.deepEqual(ids(ev({ 1: 'tak', 2: 'niewiem', 3: 'tak', 10: 'tak', 4: 'nie' })), ['kategoria-nierozstrzygnieta']);
+  assert.deepEqual(ids(ev({ 1: 'tak', 2: 'nie', 3: 'tak', 10: 'niewiem', 4: 'nie' })), ['kategoria-nierozstrzygnieta']);
+  const b = ev({ 1: 'tak', 2: 'nie', 3: 'tak', 10: 'nie', 4: 'nie' }).notices.find((n) => n.id === 'kat-b');
+  assert.match(b.short, /moduł A tylko przy zgodności z normami/);
+  assert.match(b.text, /normami zharmonizowanymi/);
+  const a = ev({ 1: 'tak', 2: 'tak', 3: 'niewiem', 10: 'niewiem', 4: 'nie' });
+  assert.deepEqual(a.qualification.unresolved, []);
+  assert.deepEqual(ids(a), ['kat-a']);
+});
+
+test('R3-3: nierozstrzygnięta istotna modyfikacja — wynik wstępny, Niskie nieostateczne, powód w komunikacie', () => {
+  const base = Object.assign({}, QUAL_DONE, all('tak'));
+  assert.equal(ev(base).risk.provisional, false);
+  assert.equal(ev(base).risk.level, 'niskie');
+  [
+    { 4: 'tak', 5: 'niewiem' },
+    { 4: 'tak', 5: 'czesciowo' },
+    { 4: 'tak', 5: undefined },
+    { 4: 'tak', 5: 'nd' },
+    { 4: 'niewiem' },
+    { 4: 'czesciowo' },
+    { 4: undefined }
+  ].forEach((m) => {
+    const a = Object.assign({}, base, m);
+    if (m[4] === undefined) delete a[4];
+    if (m[5] === undefined) delete a[5];
+    const r = ev(a);
+    const tag = JSON.stringify(m);
+    assert.equal(r.score.percent, 100, tag);
+    assert.equal(r.risk.level, 'srednie', tag);
+    assert.equal(r.risk.provisional, true, tag);
+    assert.match(r.risk.display, /wstępne/, tag);
+    assert.match(Audit.provisionalText(r), /istotna modyfikacja nie jest rozstrzygnięta/, tag);
+    assert.ok(ids(r).includes('modyfikacja-nierozstrzygnieta'), tag);
+  });
+  [{ 4: 'nie' }, { 4: 'nie', 5: 'tak' }, { 4: 'tak', 5: 'tak' }, { 4: 'tak', 5: 'nie' }].forEach((m) => {
+    const r = ev(Object.assign({}, base, m));
+    assert.equal(r.risk.level, 'niskie', JSON.stringify(m));
+    assert.equal(r.risk.provisional, false, JSON.stringify(m));
+  });
+});
+
+test('R3-5: komunikaty przy zerowym mianowniku i niepełnej ankiecie podają, czego brakuje', () => {
+  const nd = ev(all('nd'));
+  assert.match(Audit.scoreText(nd), /ankieta jest niepełna: bez odpowiedzi 6 z 14/);
+  const partial = ev({ 6: 'nd', 7: 'nd' });
+  assert.equal(partial.score.state, 'brak-danych');
+  assert.match(Audit.scoreText(partial), /Dotychczas wszystkie udzielone odpowiedzi to „Nie dotyczy”.*bez odpowiedzi: 6 z 8/);
 });

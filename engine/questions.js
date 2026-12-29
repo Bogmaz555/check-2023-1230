@@ -95,7 +95,7 @@
         'Podstawa: art. 2 ust. 1 (zakres) oraz definicje w art. 3 pkt 1 (maszyna, w tym lit. d — zespoły maszyn zestawione i sterowane tak, że działają jako zintegrowana całość, co obejmuje linie produkcyjne), pkt 3 (element bezpieczeństwa, także cyfrowy, w tym oprogramowanie) i pkt 10 (maszyna nieukończona).',
         'Tak: przejdź dalej. Nie: rozporządzenie nie ma zastosowania do tego produktu — kwalifikację warto potwierdzić. Nie wiem: sprawa do sprawdzenia.'
       ],
-      hint: 'Odpowiedź „Nie” kończy ocenę z informacją, że kwalifikację warto potwierdzić.',
+      hint: 'Odpowiedź „Nie” kończy ocenę z informacją, że kwalifikację warto potwierdzić. Uwaga: pytanie obejmuje także maszynę nieukończoną, a ankieta nie odróżnia jej od gotowej maszyny — pytania o instrukcję obsługi i deklarację zgodności UE są sformułowane dla maszyny lub produktu powiązanego; dla maszyny nieukończonej trzeba osobno potwierdzić właściwe obowiązki z doradcą.',
       check: 'Ustal, czy produkt (także linia produkcyjna jako zespół maszyn) mieści się w definicjach z art. 3 pkt 1, 3 i 10 oraz w zakresie art. 2 ust. 1.'
     },
     {

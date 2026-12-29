@@ -166,7 +166,7 @@ test('P1-02 CSV: brak danych przy samym „Nie dotyczy” w pytaniu 6', () => {
 });
 
 test('P1-03 CSV: jeden komunikat o ponownej kwalifikacji, bez sprzecznych rekomendacji', () => {
-  const a = { 2: 'nie', 3: 'nie', 10: 'tak' };
+  const a = { 1: 'tak', 2: 'nie', 3: 'nie', 10: 'tak' };
   const csv = Report.toCsv(ev(a), a, { date: 'x' });
   assert.ok(csv.includes('Ostrzeżenia i powiadomienia kwalifikacyjne'));
   assert.equal(csv.split('Sprzeczna kwalifikacja').length - 1, 1);
@@ -200,4 +200,32 @@ test('CSV: bez danych osobowych — tylko pola z definicji eksportu', () => {
   const csv = Report.toCsv(ev({}), {}, { date: '2026-12-29' });
   assert.ok(!/@[a-z0-9-]+\.[a-z]{2,}/i.test(csv), 'brak adresów e-mail');
   assert.ok(!/\/home\/|\/tmp\//.test(csv));
+});
+
+test('R3-5 CSV: wynik bez podstaw do oceny nie jest „kompletny”', () => {
+  const a = { 1: 'tak', 2: 'nie', 3: 'nie', 4: 'nie', 10: 'nie', 6: 'nd', 7: 'nd', 8: 'nd', 9: 'nd', '9a': 'nd', 11: 'nd', 12: 'nd', 13: 'nd' };
+  const r = ev(a);
+  assert.equal(r.risk.level, 'brak');
+  assert.equal(r.risk.provisional, false);
+  const csv = Report.toCsv(r, a, { date: 'x' });
+  assert.ok(csv.includes('Status wyniku;brak podstaw do oceny'));
+  assert.ok(!csv.includes('Status wyniku;kompletny'));
+  const b = { 1: 'tak', 2: 'nie', 3: 'nie', 4: 'nie', 10: 'nie', 6: 'tak', 7: 'tak', 8: 'tak', 9: 'tak', '9a': 'tak', 11: 'tak', 12: 'tak', 13: 'tak' };
+  assert.ok(Report.toCsv(ev(b), b, { date: 'x' }).includes('Status wyniku;kompletny'));
+});
+
+test('R3-1 CSV: pytanie 1 nierozstrzygnięte — jedna nota, bez rekomendacji procedury', () => {
+  const a = { 1: 'niewiem', 2: 'tak', 3: 'tak', 10: 'tak', 4: 'tak', 5: 'tak' };
+  const csv = Report.toCsv(ev(a), a, { date: 'x' });
+  assert.equal(csv.split('Powiadomienie;').length - 1, 1);
+  assert.ok(csv.includes('Kwalifikację produktu trzeba potwierdzić'));
+  assert.ok(!csv.includes('Kategoria z załącznika I'));
+});
+
+test('R3-2 CSV: kategoria nierozstrzygnięta — tylko nota o wstrzymaniu', () => {
+  const a = { 1: 'tak', 2: 'niewiem', 3: 'tak', 10: 'tak', 4: 'nie' };
+  const csv = Report.toCsv(ev(a), a, { date: 'x' });
+  assert.ok(csv.includes('Kategorię produktu trzeba ustalić'));
+  assert.ok(!csv.includes('warunek dla wewnętrznej kontroli produkcji'));
+  assert.ok(!csv.includes('Uczenie maszynowe w funkcjach bezpieczeństwa.'));
 });
