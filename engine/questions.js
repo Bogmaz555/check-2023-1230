@@ -114,7 +114,7 @@
         'Podstawa: art. 6 ust. 1 oraz załącznik I część A: pkt 1 odłączalne urządzenia do mechanicznego przenoszenia napędu wraz z osłonami; pkt 2 osłony tych urządzeń; pkt 3 podnośniki do obsługi pojazdów; pkt 4 przenośne maszyny montażowe i inne udarowe uruchamiane za pomocą nabojów; pkt 5 elementy bezpieczeństwa o całkowicie lub częściowo samozmieniającym się zachowaniu z wykorzystaniem uczenia maszynowego, które zapewniają funkcje bezpieczeństwa; pkt 6 maszyny z wbudowanymi systemami o całkowicie lub częściowo samozmieniającym się zachowaniu z wykorzystaniem uczenia maszynowego, które zapewniają funkcje bezpieczeństwa i które nie zostały wprowadzone do obrotu niezależnie, wyłącznie w odniesieniu do tych systemów.',
         'Skutek odpowiedzi „Tak” (art. 25 ust. 2): producent stosuje jedną z procedur — badanie typu UE (moduł B, załącznik VII), po którym następuje moduł C (załącznik VIII); pełne zapewnienie jakości (moduł H, załącznik IX); albo weryfikację jednostkową (moduł G, załącznik X). Każda z nich przewiduje udział jednostki notyfikowanej. Producent nie może tu poprzestać na wewnętrznej kontroli produkcji.'
       ],
-      hint: 'Pytanie kwalifikacyjne — nie jest punktowane. „Tak” oznacza procedurę z udziałem jednostki notyfikowanej, a nie brak.',
+      hint: 'Pytanie kwalifikacyjne — nie jest punktowane. Warunkowo: gdy pytanie 1 = „Tak” i odpowiedzi są spójne, „Tak” wskazuje procedurę z udziałem jednostki notyfikowanej; przy nierozstrzygniętym zakresie lub sprzecznych odpowiedziach rekomendacja procedury jest wstrzymana.',
       check: 'Porównaj produkt z pkt 1–6 załącznika I część A.'
     },
     {
@@ -311,7 +311,7 @@
       explain: [
         'Podstawa: załącznik I część A pkt 5 i 6 oraz art. 25 ust. 2 (udział jednostki notyfikowanej, zob. pytanie 2).'
       ],
-      hint: 'Pytanie kwalifikacyjne — nie jest punktowane. „Tak” oznacza procedurę z udziałem jednostki notyfikowanej.',
+      hint: 'Pytanie kwalifikacyjne — nie jest punktowane. Warunkowo: gdy pytanie 1 = „Tak” i odpowiedzi są spójne, „Tak” wskazuje procedurę z udziałem jednostki notyfikowanej; przy nierozstrzygniętym zakresie lub sprzecznych odpowiedziach rekomendacja procedury jest wstrzymana.',
       check: 'Porównaj maszynę i jej elementy bezpieczeństwa z pkt 5 i 6 załącznika I część A.'
     },
     {

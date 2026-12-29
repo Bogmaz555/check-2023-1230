@@ -214,8 +214,8 @@
         id: 'kategoria-nierozstrzygnieta',
         tone: 'warn',
         title: 'Kategorię produktu trzeba ustalić — rekomendacja procedury wstrzymana',
-        text: 'Pytania kwalifikacyjne bez rozstrzygnięcia (brak odpowiedzi, „Nie wiem”, „Częściowo” lub „Nie dotyczy”): ' + unresolved.join(', ') + '. Do czasu ustalenia kategorii (załącznik I część A i B, art. 25 ust. 2, 3 i 4) rekomendacja procedury oceny zgodności zależna od tych pytań jest wstrzymana. W szczególności wskazanie „poza częścią A i B — moduł A” wymaga pewnego „Nie” na pytania 2 i 3 oraz braku „Tak” na pytanie 10.' + SCOPE_TEXT,
-        short: 'Kategorię trzeba ustalić (pyt. ' + unresolved.join(', ') + '): rekomendacja procedury wstrzymana; „poza częścią A i B — moduł A” wymaga „Nie” na pyt. 2 i 3 oraz braku „Tak” na pyt. 10.' + SCOPE_SHORT,
+        text: 'Pytania kwalifikacyjne bez rozstrzygnięcia (brak odpowiedzi, „Nie wiem”, „Częściowo” lub „Nie dotyczy”): ' + unresolved.join(', ') + '. Do czasu ustalenia kategorii (załącznik I część A i B, art. 25 ust. 2, 3 i 4) rekomendacja procedury oceny zgodności zależna od tych pytań jest wstrzymana. W szczególności wskazanie „poza częścią A i B — moduł A” wymaga potwierdzonego zakresu (pytanie 1 = „Tak”) oraz pewnego „Nie” na pytania 2, 3 i 10.' + SCOPE_TEXT,
+        short: 'Kategorię trzeba ustalić (pyt. ' + unresolved.join(', ') + '): rekomendacja procedury wstrzymana; „poza częścią A i B — moduł A” wymaga pyt. 1 = „Tak” oraz pewnego „Nie” na pyt. 2, 3 i 10.' + SCOPE_SHORT,
         refs: ['zał. I część A', 'zał. I część B', 'art. 25 ust. 2', 'art. 25 ust. 3', 'art. 25 ust. 4']
       });
     }
@@ -524,7 +524,7 @@
       reasons.push('kwalifikacja produktu (pytanie 1) nie jest rozstrzygnięta');
     }
     if (result.qualification.conflict) {
-      reasons.push('kwalifikacja do sprawdzenia (pytania 2 i 10) — zob. komunikat o spójności kwalifikacji produktu');
+      reasons.push('kwalifikacja do sprawdzenia (pytania 2 i 10)' + (result.qualification.gateUnresolved ? '' : ' — zob. komunikat o spójności kwalifikacji produktu'));
     }
     if (result.qualification.unresolved && result.qualification.unresolved.length) {
       reasons.push('kategoria produktu nie jest rozstrzygnięta (pytania ' + result.qualification.unresolved.join(', ') + ': brak odpowiedzi, „Nie wiem”, „Częściowo” lub „Nie dotyczy”) — rekomendacja procedury wstrzymana');

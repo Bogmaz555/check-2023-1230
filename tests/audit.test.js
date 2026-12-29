@@ -513,7 +513,7 @@ test('P1-02: przykład z recenzji — 10 = Nie wiem, wszystko Tak → wstępny, 
   assert.deepEqual(r.qualification.unresolved, ['10']);
   assert.ok(!r.notices.some((n) => n.id === 'kat-brak'));
   const n = r.notices.find((x) => x.id === 'kategoria-nierozstrzygnieta');
-  assert.ok(n && /pytania 2 i 3 oraz braku „Tak” na pytanie 10/.test(n.text));
+  assert.ok(n && /pewnego „Nie” na pytania 2, 3 i 10/.test(n.text));
   assert.ok(/pytania 10/.test(Audit.provisionalText(r)) && /kategoria produktu nie jest rozstrzygnięta/.test(Audit.provisionalText(r)));
   const csv = Report.toCsv(r, a, { date: 'x' });
   assert.ok(csv.includes('WSTĘPNY') && csv.includes('Powód wyniku wstępnego') && csv.includes('kategoria produktu nie jest rozstrzygnięta'));
