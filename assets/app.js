@@ -207,16 +207,21 @@
       scoreSub = Audit.scoreText(r);
       scoreTone = 'info';
     }
-    var riskSub = r.risk.provisional ? 'poziom wstępny — odpowiedz na pozostałe pytania' : r.risk.level === 'brak' ? 'brak podstaw do oceny' : 'wg progów i czerwonych flag';
+    var riskSub = r.risk.provisional ? 'wynik wstępny' + (r.progress.unanswered ? ' — bez odpowiedzi: ' + r.progress.unanswered : '') + (r.qualification.gateUnresolved ? '; kwalifikacja nierozstrzygnięta' : '') + (r.qualification.conflict ? '; sprzeczna kwalifikacja' : '') : r.risk.level === 'brak' ? 'brak podstaw do oceny' : 'wg progów i czerwonych flag';
     var grid = el('div', { class: 'kpi-grid' }, [
       kpi('Wskaźnik gotowości (pomocniczy)', scoreValue, scoreSub, scoreTone),
-      kpi('Poziom ryzyka', r.risk.label, riskSub, TONE[r.risk.level]),
-      kpi('Postęp wypełnienia', r.progress.answered + ' z ' + r.progress.total, 'obowiązki: ' + r.progress.scoredAnswered + ' z ' + r.progress.scoredTotal, 'info')
+      kpi('Poziom ryzyka', r.risk.display, riskSub, TONE[r.risk.level]),
+      kpi('Postęp wypełnienia', r.progress.answered + ' z ' + r.progress.total, 'obowiązki: ' + r.progress.scoredAnswered + ' z ' + r.progress.scoredTotal + (r.progress.unanswered ? '; bez odpowiedzi: ' + r.progress.unanswered : ''), 'info')
     ]);
     body.appendChild(grid);
     var progress = el('progress', { max: String(r.progress.total), value: String(r.progress.answered), 'aria-label': 'Postęp wypełnienia ankiety' });
     body.appendChild(el('div', { class: 'progress-row no-print' }, [progress]));
 
+    if (r.risk.provisional && r.mode !== 'poza-zakresem') {
+      body.appendChild(
+        el('p', { class: 'warnings prov', role: 'status', text: 'Wynik wstępny. Pytania bez odpowiedzi: ' + r.progress.unanswered + ' z ' + r.progress.total + (r.qualification.gateUnresolved ? '; kwalifikacja produktu (pytanie 1) nie jest rozstrzygnięta' : '') + '. Uzupełnij ankietę, aby uzyskać wynik ostateczny.' })
+      );
+    }
     if (r.score.state === 'ok' && r.progress.scoredUnanswered > 0) {
       body.appendChild(
         el('p', { class: 'warnings', text: 'Wynik liczony wyłącznie z pytań o obowiązki, na które odpowiedziano (' + r.progress.scoredAnswered + ' z ' + r.progress.scoredTotal + '). Brakujące odpowiedzi mogą go zmienić.' })

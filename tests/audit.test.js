@@ -13,6 +13,9 @@ function all(answer, ids = OBLIGATIONS) {
   return a;
 }
 const ev = (a) => Audit.evaluate(a);
+// Komplet odpowiedzi kwalifikacyjnych bez skutków (kwalifikacja rozstrzygnięta, brak kategorii).
+const QUAL_DONE = { 1: 'tak', 2: 'nie', 3: 'nie', 4: 'nie', 10: 'nie' };
+const full = (a) => Object.assign({}, QUAL_DONE, a);
 
 test('struktura: 14 pozycji w 5 blokach, pytanie 9a w bloku 4', () => {
   assert.equal(Data.QUESTIONS.length, 14);
@@ -28,8 +31,8 @@ test('struktura: 14 pozycji w 5 blokach, pytanie 9a w bloku 4', () => {
   );
 });
 
-test('punktacja: same Tak = 100%, ryzyko niskie', () => {
-  const r = ev(all('tak'));
+test('punktacja: same Tak = 100%, ryzyko niskie przy komplecie odpowiedzi', () => {
+  const r = ev(full(all('tak')));
   assert.equal(r.score.percent, 100);
   assert.equal(r.risk.level, 'niskie');
   assert.equal(r.redFlags.length, 0);
@@ -43,14 +46,70 @@ test('punktacja: Tak=1, Częściowo=0,5, Nie=0, Nie wiem=0', () => {
   assert.equal(r.score.percent, 37.5);
 });
 
+test('P1-01: 8 × Tak przy pustych pytaniach kwalifikacyjnych — wynik wstępny, nie „niskie”', () => {
+  const r = ev(all('tak'));
+  assert.equal(r.score.percent, 100);
+  assert.equal(r.risk.provisional, true);
+  assert.notEqual(r.risk.level, 'niskie');
+  assert.equal(r.risk.display, 'Średnie (wstępne)');
+  assert.equal(r.progress.unanswered, 6);
+  assert.equal(r.qualification.gateUnresolved, true);
+});
+
+test('P1-01: pytanie 1 = Nie wiem / Częściowo — niskie nie jest ostateczne, nawet przy komplecie odpowiedzi', () => {
+  ['niewiem', 'czesciowo'].forEach((g) => {
+    const r = ev(full(Object.assign(all('tak'), { 1: g })));
+    assert.equal(r.progress.unanswered, 0);
+    assert.equal(r.risk.provisional, true);
+    assert.equal(r.risk.level, 'srednie');
+    assert.ok(r.risk.display.includes('wstępne'));
+    assert.ok(r.risk.reasons.join(' ').includes('pytanie 1'));
+  });
+});
+
+test('P1-01: komplet odpowiedzi i pytanie 1 = Tak daje ostateczne niskie', () => {
+  const r = ev(full(all('tak')));
+  assert.equal(r.risk.level, 'niskie');
+  assert.equal(r.risk.provisional, false);
+  assert.equal(r.risk.display, 'Niskie');
+  assert.equal(r.progress.unanswered, 0);
+});
+
+test('P1-01: wysokie przy braku odpowiedzi kwalifikacyjnych też jest oznaczone jako wstępne', () => {
+  const r = ev({ 6: 'nie' });
+  assert.equal(r.risk.level, 'wysokie');
+  assert.equal(r.risk.provisional, true);
+  assert.ok(r.risk.display.endsWith('(wstępne)'));
+});
+
 test('Nie dotyczy wyłączone z mianownika', () => {
   const r = ev({ 6: 'tak', 7: 'tak', 11: 'nd', 12: 'nd', 13: 'nd' });
   assert.equal(r.score.applicable, 2);
   assert.equal(r.score.percent, 100);
 });
 
+test('P1-02: tylko pytanie 6 = Nie dotyczy — brak danych, nie „brak zastosowania”', () => {
+  const r = ev({ 6: 'nd' });
+  assert.equal(r.score.state, 'brak-danych');
+  assert.equal(r.score.percent, null);
+  assert.equal(r.risk.level, 'brak');
+  assert.equal(r.risk.display, 'Nie oceniono');
+  const msg = 'Dotychczas wszystkie udzielone odpowiedzi to „Nie dotyczy”. Uzupełnij pozostałe pytania.';
+  assert.ok(Audit.scoreText(r).includes(msg));
+  assert.ok(r.risk.reasons.includes(msg));
+  assert.ok(!Audit.scoreText(r).includes('Brak pytań mających zastosowanie'));
+  assert.ok(!/%|NaN/.test(Audit.scoreText(r)));
+  assert.ok(!/%/.test(r.risk.reasons.join(' ')));
+});
+
+test('P1-02: brak zastosowania dopiero gdy wszystkie 8 punktowanych ma odpowiedź', () => {
+  const seven = ev(all('nd', OBLIGATIONS.slice(0, 7)));
+  assert.equal(seven.score.state, 'brak-danych');
+  assert.equal(ev(all('nd')).score.state, 'brak-zastosowania');
+});
+
 test('wszystkie odpowiedzi Nie dotyczy: brak pytań mających zastosowanie, bez NaN i bez 0%', () => {
-  const r = ev({ 11: 'nd', 12: 'nd', 13: 'nd' });
+  const r = ev(full(all('nd')));
   assert.equal(r.score.percent, null);
   assert.equal(r.score.state, 'brak-zastosowania');
   assert.equal(Audit.scoreText(r), 'Brak pytań mających zastosowanie');
@@ -154,11 +213,11 @@ test('pytania bez odpowiedzi: wynik tylko z odpowiedzianych, poziom wstępny i n
 
 test('progi ryzyka: od 80% niskie, od 50% średnie, poniżej wysokie (bez czerwonych flag)', () => {
   // Pytania z „Nie dotyczy” pozwalają dobrać mianownik; niekrytyczne: 9a, 11, 12, 13.
-  const exact80 = ev({ 6: 'tak', 7: 'tak', 8: 'tak', 9: 'tak', '9a': 'nie', 11: 'nd', 12: 'nd', 13: 'nd' });
+  const exact80 = ev(full({ 6: 'tak', 7: 'tak', 8: 'tak', 9: 'tak', '9a': 'nie', 11: 'nd', 12: 'nd', 13: 'nd' }));
   assert.equal(exact80.score.percent, 80);
   assert.equal(exact80.risk.level, 'niskie');
 
-  const under80 = ev({ 6: 'tak', 7: 'tak', 8: 'tak', 9: 'czesciowo', '9a': 'tak', 11: 'tak', 12: 'tak', 13: 'czesciowo' });
+  const under80 = ev(full({ 6: 'tak', 7: 'tak', 8: 'tak', 9: 'czesciowo', '9a': 'tak', 11: 'tak', 12: 'tak', 13: 'czesciowo' }));
   assert.equal(under80.score.percent, 87.5);
   assert.equal(under80.risk.level, 'niskie');
 
@@ -342,9 +401,30 @@ test('bloki: bez odpowiedzi, w całości Nie dotyczy, kwalifikacyjne bez punktac
   assert.equal(b[5].percent, null);
 });
 
-test('spójność: pytanie 10 = Tak przy pytaniu 2 = Nie daje ostrzeżenie', () => {
-  assert.equal(ev({ 10: 'tak', 2: 'nie' }).warnings.length, 1);
-  assert.equal(ev({ 10: 'tak', 2: 'tak' }).warnings.length, 0);
+test('spójność: pytanie 10 = Tak przy pytaniu 2 = Nie daje jeden komunikat o ponownej kwalifikacji', () => {
+  const c = ev({ 10: 'tak', 2: 'nie' });
+  assert.equal(c.notices.filter((n) => n.id === 'kwalifikacja-sprzeczna').length, 1);
+  assert.equal(c.qualification.conflict, true);
+  assert.equal(ev({ 10: 'tak', 2: 'tak' }).qualification.conflict, false);
+  assert.equal(ev({ 10: 'tak', 2: 'tak' }).notices.some((n) => n.id === 'kwalifikacja-sprzeczna'), false);
+});
+
+test('P1-03: 2 = Nie, 3 = Nie, 10 = Tak — wstrzymane sprzeczne rekomendacje procedury', () => {
+  const r = ev({ 2: 'nie', 3: 'nie', 10: 'tak' });
+  const ids = r.notices.map((n) => n.id);
+  assert.ok(ids.includes('kwalifikacja-sprzeczna'));
+  ['kat-brak', 'ml', 'kat-a', 'kat-b'].forEach((id) => assert.ok(!ids.includes(id), id));
+  const n = r.notices.find((x) => x.id === 'kwalifikacja-sprzeczna');
+  assert.deepEqual(n.refs, ['zał. I część A pkt 5', 'zał. I część A pkt 6', 'art. 25 ust. 2']);
+  const txt = JSON.stringify(r.notices) + r.warnings.join(' ');
+  assert.ok(!txt.includes('moduł A'));
+  assert.ok(!txt.includes('wymagany udział jednostki notyfikowanej'));
+  assert.equal(r.warnings.length, 0);
+  assert.equal(r.risk.provisional, true);
+  // Nawet przy pełnych odpowiedziach i 100% niskie nie jest ostateczne.
+  const f = ev(full(Object.assign(all('tak'), { 2: 'nie', 3: 'nie', 10: 'tak' })));
+  assert.equal(f.risk.level, 'srednie');
+  assert.equal(f.risk.provisional, true);
 });
 
 test('nieznane klucze, null i nieznane odpowiedzi są ignorowane bez wyjątku', () => {

@@ -122,13 +122,27 @@
     lines.push(row(['Data wygenerowania', date]));
     lines.push(row(['Komunikat stały', Data.FIXED_MESSAGE]));
     lines.push(row(['Wskaźnik gotowości (pomocniczy, nie ocena zgodności)', Audit.scoreText(result)]));
-    lines.push(row(['Poziom ryzyka', result.risk.label + (result.risk.provisional ? ' (wstępny — brak części odpowiedzi)' : '')]));
+    var outOfScope = result.mode === 'poza-zakresem';
+    lines.push(row(['Status wyniku', result.risk.provisional ? 'WSTĘPNY' : outOfScope ? 'poza zakresem (do potwierdzenia)' : 'kompletny']));
+    lines.push(row(['Poziom ryzyka', result.risk.display]));
     lines.push(row(['Uzasadnienie poziomu ryzyka', result.risk.reasons.join(' ')]));
     lines.push(row(['Postęp wypełnienia', result.progress.answered + ' z ' + result.progress.total + ' pytań']));
+    lines.push(row(['Pytania bez odpowiedzi', result.progress.unanswered]));
     lines.push(row(['Pytania o obowiązki z odpowiedzią', result.progress.scoredAnswered + ' z ' + result.progress.scoredTotal]));
     lines.push(row(['Liczba czerwonych flag', result.redFlags.length]));
     lines.push(row(['Liczba luk (Nie i Częściowo)', result.gaps.length]));
     lines.push(row(['Liczba pozycji do weryfikacji (Nie wiem i Częściowo przy pytaniach kwalifikacyjnych)', result.toVerify.length]));
+    lines.push('');
+
+    lines.push(row(['Ostrzeżenia i powiadomienia kwalifikacyjne']));
+    lines.push(row(['Rodzaj', 'Treść']));
+    result.warnings.forEach(function (w) {
+      lines.push(row(['Ostrzeżenie', w]));
+    });
+    result.notices.forEach(function (n) {
+      lines.push(row(['Powiadomienie', n.title + '. ' + n.text]));
+    });
+    if (!result.warnings.length && !result.notices.length) lines.push(row(['—', 'brak']));
     lines.push('');
 
     lines.push(row(['Wynik wg bloków']));
@@ -159,7 +173,7 @@
       var eff = result.effective[q.id];
       var effLabel = eff ? Data.ANSWER_LABELS[eff] : 'brak odpowiedzi';
       var pts = '';
-      if (q.kind === 'obligation' && eff && eff !== 'nd') pts = String(Audit.POINTS[eff]).replace('.', ',');
+      if (!outOfScope && q.kind === 'obligation' && eff && eff !== 'nd') pts = String(Audit.POINTS[eff]).replace('.', ',');
       lines.push(
         row([q.nr, blockTitle[q.block], q.text, q.basis, KIND[q.kind], givenLabel, effLabel, pts, flagIds[q.id] ? 'tak' : 'nie'])
       );

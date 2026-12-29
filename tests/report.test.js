@@ -137,12 +137,63 @@ test('CSV: pełna tabela odpowiedzi, podsumowanie, luki i do weryfikacji', () =>
 });
 
 test('CSV: stan „brak pytań mających zastosowanie” i poza zakresem, bez NaN', () => {
-  const nd = Report.toCsv(ev({ 11: 'nd', 12: 'nd', 13: 'nd' }), { 11: 'nd', 12: 'nd', 13: 'nd' }, { date: 'x' });
+  const all8 = { 6: 'nd', 7: 'nd', 8: 'nd', 9: 'nd', '9a': 'nd', 11: 'nd', 12: 'nd', 13: 'nd' };
+  const nd = Report.toCsv(ev(all8), all8, { date: 'x' });
   assert.ok(nd.includes('Brak pytań mających zastosowanie'));
   assert.ok(!nd.includes('NaN'));
   const out = Report.toCsv(ev({ 1: 'nie' }), { 1: 'nie' }, { date: 'x' });
   assert.ok(out.includes('kwalifikację warto potwierdzić'));
   assert.ok(!out.includes('NaN'));
+});
+
+test('P1-01 CSV: wynik wstępny i liczba pytań bez odpowiedzi', () => {
+  const a = { 6: 'tak', 7: 'tak', 8: 'tak', 9: 'tak', '9a': 'tak', 11: 'tak', 12: 'tak', 13: 'tak' };
+  const csv = Report.toCsv(ev(a), a, { date: 'x' });
+  assert.ok(csv.includes('Status wyniku;WSTĘPNY'));
+  assert.ok(csv.includes('Poziom ryzyka;Średnie (wstępne)'));
+  assert.ok(csv.includes('Pytania bez odpowiedzi;6'));
+  const done = Object.assign({ 1: 'tak', 2: 'nie', 3: 'nie', 4: 'nie', 10: 'nie' }, a);
+  const csv2 = Report.toCsv(ev(done), done, { date: 'x' });
+  assert.ok(csv2.includes('Status wyniku;kompletny'));
+  assert.ok(csv2.includes('Poziom ryzyka;Niskie'));
+  assert.ok(csv2.includes('Pytania bez odpowiedzi;0'));
+});
+
+test('P1-02 CSV: brak danych przy samym „Nie dotyczy” w pytaniu 6', () => {
+  const csv = Report.toCsv(ev({ 6: 'nd' }), { 6: 'nd' }, { date: 'x' });
+  assert.ok(csv.includes('Dotychczas wszystkie udzielone odpowiedzi to „Nie dotyczy”. Uzupełnij pozostałe pytania.'));
+  assert.ok(!csv.includes('Brak pytań mających zastosowanie'));
+});
+
+test('P1-03 CSV: jeden komunikat o ponownej kwalifikacji, bez sprzecznych rekomendacji', () => {
+  const a = { 2: 'nie', 3: 'nie', 10: 'tak' };
+  const csv = Report.toCsv(ev(a), a, { date: 'x' });
+  assert.ok(csv.includes('Ostrzeżenia i powiadomienia kwalifikacyjne'));
+  assert.equal(csv.split('Sprzeczna kwalifikacja').length - 1, 1);
+  assert.ok(csv.includes('art. 25 ust. 2'));
+  assert.ok(!csv.includes('Produkt poza częścią A i B'));
+  assert.ok(!csv.includes('wymagany udział jednostki notyfikowanej'));
+});
+
+test('P2-03 CSV: pytanie 1 = Nie — bez naliczonych punktów i procentu', () => {
+  const a = { 1: 'nie', 6: 'tak', 7: 'czesciowo', 11: 'tak' };
+  const csv = Report.toCsv(ev(a), a, { date: 'x' });
+  const lines = csv.split('\r\n');
+  ['Pytanie 6', 'Pytanie 7', 'Pytanie 11'].forEach((nr) => {
+    const l = lines.find((x) => x.startsWith(nr + ';'));
+    assert.ok(l, nr);
+    assert.ok(l.endsWith(';;nie'), l);
+  });
+  assert.ok(!/\d+(,\d)?%/.test(csv.split('Wynik wg bloków')[0]));
+});
+
+test('P2-04 CSV: ostrzeżenia i powiadomienia widoczne na ekranie', () => {
+  const a = { 2: 'tak', 3: 'tak', 4: 'tak', 5: 'tak', 10: 'tak', 11: 'nd' };
+  const r = ev(a);
+  const csv = Report.toCsv(r, a, { date: 'x' });
+  r.warnings.forEach((w) => assert.ok(csv.includes(w)));
+  assert.ok(r.warnings.length > 0 && r.notices.length > 0);
+  r.notices.forEach((n) => assert.ok(csv.includes(n.title)));
 });
 
 test('CSV: bez danych osobowych — tylko pola z definicji eksportu', () => {

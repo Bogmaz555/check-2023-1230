@@ -17,6 +17,8 @@
   var THRESHOLDS = { low: 80, medium: 50 };
   var POINTS = { tak: 1, czesciowo: 0.5, nie: 0, niewiem: 0 };
 
+  var NO_DATA_TEXT = 'Dotychczas wszystkie udzielone odpowiedzi to „Nie dotyczy”. Uzupełnij pozostałe pytania.';
+
   var RISK_LABELS = {
     wysokie: 'Wysokie',
     srednie: 'Średnie',
@@ -133,8 +135,25 @@
     return s;
   }
 
+  /* Sprzeczność kwalifikacji: uczenie maszynowe w funkcjach bezpieczeństwa (10 = Tak, zał. I część A pkt 5 i 6)
+     przy braku kategorii z części A (2 = Nie). */
+  function hasQualificationConflict(eff) {
+    return eff['10'] === 'tak' && eff['2'] === 'nie';
+  }
+
   function buildNotices(eff) {
     var n = [];
+    var conflict = hasQualificationConflict(eff);
+    if (conflict) {
+      n.push({
+        id: 'kwalifikacja-sprzeczna',
+        tone: 'warn',
+        title: 'Sprzeczna kwalifikacja — wymagana ponowna kwalifikacja produktu',
+        text: 'Pytanie 10 ma odpowiedź „Tak” (uczenie maszynowe w funkcjach bezpieczeństwa — załącznik I część A pkt 5 i 6), a pytanie 2 — „Nie” (produkt poza częścią A). Odpowiedzi wzajemnie się wykluczają, więc rekomendacja procedury oceny zgodności (art. 25 ust. 2) jest wstrzymana do czasu ponownej kwalifikacji produktu. Ustal, czy produkt należy do części A, i popraw odpowiedzi na pytania 2, 3 i 10.',
+        short: 'Sprzeczna kwalifikacja (pyt. 2 i 10; zał. I część A pkt 5 i 6, art. 25 ust. 2): rekomendacja procedury wstrzymana do ponownej kwalifikacji.',
+        refs: ['zał. I część A pkt 5', 'zał. I część A pkt 6', 'art. 25 ust. 2']
+      });
+    }
     if (eff['1'] === 'czesciowo') {
       n.push({
         id: 'kwalifikacja-niepewna',
@@ -145,7 +164,7 @@
         refs: ['art. 2 ust. 1', 'art. 3 pkt 1', 'art. 3 pkt 3', 'art. 3 pkt 10']
       });
     }
-    if (eff['2'] === 'tak') {
+    if (!conflict && eff['2'] === 'tak') {
       n.push({
         id: 'kat-a',
         tone: 'info',
@@ -155,7 +174,7 @@
         refs: ['art. 25 ust. 2', 'zał. I część A']
       });
     }
-    if (eff['3'] === 'tak') {
+    if (!conflict && eff['3'] === 'tak') {
       n.push({
         id: 'kat-b',
         tone: 'info',
@@ -165,7 +184,7 @@
         refs: ['art. 25 ust. 3', 'zał. I część B']
       });
     }
-    if (eff['2'] === 'nie' && eff['3'] === 'nie') {
+    if (!conflict && eff['2'] === 'nie' && eff['3'] === 'nie') {
       n.push({
         id: 'kat-brak',
         tone: 'info',
@@ -175,7 +194,7 @@
         refs: ['art. 25 ust. 4']
       });
     }
-    if (eff['10'] === 'tak') {
+    if (!conflict && eff['10'] === 'tak') {
       n.push({
         id: 'ml',
         tone: 'info',
@@ -209,9 +228,6 @@
 
   function buildWarnings(eff) {
     var w = [];
-    if (eff['10'] === 'tak' && eff['2'] === 'nie') {
-      w.push('Pytanie 10 wskazuje funkcje z uczeniem maszynowym (załącznik I część A pkt 5 i 6), a pytanie 2 ma odpowiedź „Nie”. Sprawdź spójność tych odpowiedzi.');
-    }
     if (eff['10'] === 'tak' && (eff['11'] === 'nd' || eff['12'] === 'nd')) {
       w.push('Pytanie 10 ma odpowiedź „Tak”, a pytanie 11 lub 12 — „Nie dotyczy”. Sprawdź, czy maszyna nie ma samozmieniającego się zachowania.');
     }
@@ -245,6 +261,9 @@
       }
     });
     var scoredUnanswered = obligations.length - scoredAnswered;
+    var unanswered = total - answered;
+    var gateUnresolved = !outOfScope && eff['1'] !== 'tak';
+    var qualificationConflict = !outOfScope && hasQualificationConflict(eff);
 
     var score = { points: points, applicable: applicable, percent: null, state: 'ok' };
     if (outOfScope) {
@@ -254,7 +273,8 @@
     } else if (scoredAnswered === 0) {
       score.state = 'brak-odpowiedzi';
     } else if (applicable === 0) {
-      score.state = 'brak-zastosowania';
+      // „Brak zastosowania” tylko gdy wszystkie pytania punktowane mają odpowiedź; inaczej brak danych.
+      score.state = scoredUnanswered === 0 ? 'brak-zastosowania' : 'brak-danych';
     } else {
       score.percent = round1((points / applicable) * 100);
     }
@@ -297,6 +317,8 @@
       risk.reasons.push('Brak odpowiedzi na pytania o obowiązki.');
     } else if (score.state === 'brak-zastosowania') {
       risk.reasons.push('Brak pytań mających zastosowanie.');
+    } else if (score.state === 'brak-danych') {
+      risk.reasons.push(NO_DATA_TEXT);
     } else {
       var level = score.percent >= THRESHOLDS.low ? 'niskie' : score.percent >= THRESHOLDS.medium ? 'srednie' : 'wysokie';
       risk.reasons.push('Wskaźnik ' + String(score.percent).replace('.', ',') + '% (progi: niskie od ' + THRESHOLDS.low + '%, średnie od ' + THRESHOLDS.medium + '%).');
@@ -311,12 +333,24 @@
         if (level === 'niskie' && scoredUnanswered > 0) {
           level = 'srednie';
           risk.reasons.push('Nie odpowiedziano na wszystkie pytania o obowiązki — poziom niski wymaga kompletu odpowiedzi.');
+        } else if (level === 'niskie' && unanswered > 0) {
+          level = 'srednie';
+          risk.reasons.push('Nie odpowiedziano na wszystkie pytania ankiety (także kwalifikacyjne) — poziom niski wymaga kompletu odpowiedzi.');
+        }
+        if (level === 'niskie' && gateUnresolved) {
+          level = 'srednie';
+          risk.reasons.push('Kwalifikacja produktu (pytanie 1) nie jest rozstrzygnięta — poziom niski nie może być ostateczny.');
+        }
+        if (level === 'niskie' && qualificationConflict) {
+          level = 'srednie';
+          risk.reasons.push('Odpowiedzi kwalifikacyjne są sprzeczne (pytania 2 i 10) — poziom niski nie może być ostateczny.');
         }
       }
       risk.level = level;
       risk.label = RISK_LABELS[level];
-      risk.provisional = scoredUnanswered > 0;
     }
+    if (!outOfScope) risk.provisional = unanswered > 0 || gateUnresolved || qualificationConflict;
+    risk.display = risk.level !== 'brak' && risk.provisional ? risk.label + ' (wstępne)' : risk.label;
     var blocks = BLOCKS.map(function (b) {
       var s = blockStats(b, eff);
       if (outOfScope && s.state !== 'bez-punktacji') {
@@ -335,8 +369,10 @@
         total: total,
         scoredAnswered: scoredAnswered,
         scoredTotal: obligations.length,
-        scoredUnanswered: scoredUnanswered
+        scoredUnanswered: scoredUnanswered,
+        unanswered: unanswered
       },
+      qualification: { gateUnresolved: gateUnresolved, conflict: qualificationConflict },
       score: score,
       risk: risk,
       redFlags: flags,
@@ -363,6 +399,8 @@
         return 'Brak odpowiedzi na pytania o obowiązki';
       case 'brak-zastosowania':
         return 'Brak pytań mających zastosowanie';
+      case 'brak-danych':
+        return 'Brak danych — ' + NO_DATA_TEXT;
       default:
         return formatPercent(result.score.percent);
     }

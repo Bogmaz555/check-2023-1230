@@ -71,8 +71,8 @@ Specyfikacja wymienia cztery odpowiedzi (Tak, Nie, Nie wiem, Nie dotyczy). Aplik
 
 `wskaźnik = suma punktów / liczba pytań mających zastosowanie × 100`
 
-- Gdy wszystkie 8 pytań punktowanych ma odpowiedź „Nie dotyczy” (mianownik 0), aplikacja pokazuje „Brak pytań mających zastosowanie” — bez procentu, bez NaN, bez 0% i z poziomem „Nie oceniono” (bez oceny ryzyka). Da się to uzyskać w interfejsie i jest pokryte testami.
-- **Pytania bez odpowiedzi** nie są liczone ani jako „Nie”, ani jako „Tak”. Wskaźnik liczy się z pytań o obowiązki, na które odpowiedziano; aplikacja pokazuje postęp (np. „5 z 14”) i ostrzeżenie, a poziom ryzyka jest oznaczony jako wstępny. Bez żadnej odpowiedzi wskaźnika nie ma.
+- Gdy wszystkie 8 pytań punktowanych ma odpowiedź „Nie dotyczy” (mianownik 0), aplikacja pokazuje „Brak pytań mających zastosowanie” — bez procentu, bez NaN, bez 0% i z poziomem „Nie oceniono” (bez oceny ryzyka). Jeśli mianownik wynosi 0, ale część pytań punktowanych nie ma odpowiedzi, stan to **brak danych** z komunikatem „Dotychczas wszystkie udzielone odpowiedzi to „Nie dotyczy”. Uzupełnij pozostałe pytania.” — także bez procentu i bez oceny ryzyka.
+- **Pytania bez odpowiedzi** nie są liczone ani jako „Nie”, ani jako „Tak”. Wskaźnik liczy się z pytań o obowiązki, na które odpowiedziano. **Wynik jest wstępny**, dopóki nie odpowiedziano na wszystkie 14 pytań ankiety (także kwalifikacyjne), dopóki pytanie 1 (bramka) nie ma odpowiedzi „Tak” (brak odpowiedzi, „Nie wiem”, „Częściowo” lub „Nie dotyczy” = kwalifikacja nierozstrzygnięta) oraz przy sprzecznej kwalifikacji (niżej). Poziom „Niskie” jest wtedy obniżany do „Średnie” i oznaczany „(wstępne)”; wysokie też dostaje oznaczenie wstępności. UI, wydruk i CSV pokazują status wyniku oraz liczbę pytań bez odpowiedzi. „Niskie” bez dopisku pojawia się tylko przy komplecie odpowiedzi i pytaniu 1 = „Tak”.
 - Wskaźnik jest pomocniczy. To nie jest procent zgodności ani ocena prawna.
 
 ### Logika warunkowa ze specyfikacji
@@ -138,3 +138,11 @@ Kolejność: czerwone flagi → „Nie” → „Częściowo”; w grupie najpie
 ## Licencja
 
 MIT — zob. plik `LICENSE`.
+
+### Sprzeczna kwalifikacja (pytania 2 i 10)
+
+Pytanie 10 = „Tak” (uczenie maszynowe w funkcjach bezpieczeństwa, załącznik I część A pkt 5 i 6) wyklucza się z pytaniem 2 = „Nie” (produkt poza częścią A). Przy takiej sprzeczności aplikacja wstrzymuje rekomendacje procedury (m.in. „poza częścią A i B — moduł A” oraz „wymagany udział jednostki notyfikowanej”) i pokazuje jeden wspólny komunikat o konieczności ponownej kwalifikacji (załącznik I część A pkt 5 i 6, art. 25 ust. 2); wynik jest wtedy wstępny. Dotyczy to ekranu, wydruku i CSV.
+
+### CSV
+
+CSV zawiera status wyniku (wstępny/kompletny), liczbę pytań bez odpowiedzi oraz sekcję „Ostrzeżenia i powiadomienia kwalifikacyjne” z tym, co widać na ekranie. Przy pytaniu 1 = „Nie” kolumna punktów w tabeli odpowiedzi jest pusta, a wskaźnik nie jest wyliczany.
