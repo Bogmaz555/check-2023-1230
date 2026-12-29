@@ -364,7 +364,7 @@
       kind: 'obligation',
       critical: false,
       allowed: ALL_ANSWERS,
-      naHint: 'Wybierz „Nie dotyczy”, jeżeli zakład nie używa autonomicznych maszyn mobilnych.',
+      naHint: 'Wybierz „Nie dotyczy” tylko wtedy, gdy żadna część pytania nie ma zastosowania: zakład nie używa autonomicznych maszyn mobilnych i nie występuje współistnienie ludzi z maszyną we wspólnej przestrzeni.',
       title: 'Autonomiczne maszyny mobilne',
       short: 'Funkcja nadzoru i ochrona przed częściami ruchomymi (autonomiczne maszyny mobilne)',
       text:
@@ -376,10 +376,10 @@
         'Podstawa: załącznik III pkt 3.2.4 „Funkcja nadzoru” (m.in. zdalne zatrzymanie i uruchomienie, działanie tylko wtedy, gdy nadzorca widzi ruch i obszar pracy; gdy funkcja nadzoru nie jest aktywna, maszyna nie może działać), pkt 3.6.3.3 „Autonomiczne maszyny mobilne lub produkty powiązane” oraz pkt 1.3.7 „Ryzyko związane z częściami ruchomymi”, lit. a i b.',
         'Uwaga: pkt 3.2.4 i 3.6.3.3 należą do części 3 załącznika III, czyli dodatkowych wymagań dla maszyn stwarzających ryzyko wynikające z ich mobilności. Nie dotyczą każdej maszyny stacjonarnej.'
       ],
-      hint: 'Warunek wstępny: autonomiczne maszyny mobilne. Maszyny stacjonarne — odpowiedz „Nie dotyczy”.',
+      hint: 'Pytanie ma dwie części: autonomiczne maszyny mobilne oraz współistnienie ludzi z maszyną we wspólnej przestrzeni. „Nie dotyczy” tylko wtedy, gdy nie ma zastosowania żadna z nich.',
       action:
         'Zapewnij funkcję nadzoru właściwą dla trybu autonomicznego (zał. III pkt 3.2.4: m.in. zdalne zatrzymanie i uruchomienie, działanie tylko wtedy, gdy nadzorca widzi ruch i obszar pracy; bez aktywnej funkcji nadzoru maszyna nie może działać). Określ w instrukcji charakterystykę zamierzonego poruszania się, obszarów pracy i stref niebezpiecznych (pkt 3.6.3.3) oraz dostosuj ochronę przed zetknięciem z częściami ruchomymi do współistnienia ludzi i maszyny (pkt 1.3.7 lit. a i b).',
-      check: 'Sprawdź funkcję nadzoru, instrukcję (ruch, obszary pracy, strefy niebezpieczne) i ochronę przed częściami ruchomymi (zał. III pkt 3.2.4, 3.6.3.3, 1.3.7).'
+      check: 'Sprawdź funkcję nadzoru właściwą dla trybu autonomicznego, instrukcję (ruch, obszary pracy, strefy niebezpieczne) i ochronę przed częściami ruchomymi (zał. III pkt 3.2.4, 3.6.3.3, 1.3.7).'
     }
   ];
 

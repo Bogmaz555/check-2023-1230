@@ -207,7 +207,7 @@
       scoreSub = Audit.scoreText(r);
       scoreTone = 'info';
     }
-    var riskSub = r.risk.provisional ? 'wynik wstępny' + (r.progress.unanswered ? ' — bez odpowiedzi: ' + r.progress.unanswered : '') + (r.qualification.gateUnresolved ? '; kwalifikacja nierozstrzygnięta' : '') + (r.qualification.conflict ? '; sprzeczna kwalifikacja' : '') + (r.qualification.unresolved && r.qualification.unresolved.length ? '; kategoria nierozstrzygnięta' : '') + (r.qualification.modificationUnresolved && r.qualification.modificationUnresolved.length ? '; modyfikacja nierozstrzygnięta' : '') + (r.limitedScope && r.limitedScope.limited ? '; ograniczony zakres' : '') : r.risk.level === 'brak' ? 'brak podstaw do oceny' : 'wg progów i czerwonych flag';
+    var riskSub = r.risk.provisional ? 'wynik wstępny' + (r.progress.unanswered ? ' — bez odpowiedzi: ' + r.progress.unanswered : '') + (r.qualification.gateUnresolved ? '; kwalifikacja nierozstrzygnięta' : '') + (r.qualification.conflict ? '; kwalifikacja do sprawdzenia' : '') + (r.qualification.unresolved && r.qualification.unresolved.length ? '; kategoria nierozstrzygnięta' : (r.qualification.resultUnresolved && r.qualification.resultUnresolved.length ? '; odpowiedź kwalifikacyjna do weryfikacji' : '')) +(r.qualification.modificationUnresolved && r.qualification.modificationUnresolved.length ? '; modyfikacja nierozstrzygnięta' : '') + (r.limitedScope && r.limitedScope.limited ? '; ograniczony zakres' : '') : r.risk.level === 'brak' ? 'brak podstaw do oceny' : 'wg progów i czerwonych flag';
     var grid = el('div', { class: 'kpi-grid' }, [
       kpi('Wskaźnik gotowości (pomocniczy)', scoreValue, scoreSub, scoreTone),
       kpi('Poziom ryzyka', r.risk.display, riskSub, TONE[r.risk.level]),

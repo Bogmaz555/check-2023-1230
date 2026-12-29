@@ -465,7 +465,7 @@ test('komunikat o wstępności: komplet 14 odpowiedzi ze sprzeczną kwalifikacj�
   const t = Audit.provisionalText(r);
   assert.ok(!/bez odpowiedzi/.test(t), t);
   assert.ok(!/\b0 z 14/.test(t), t);
-  assert.ok(t.includes('sprzeczna kwalifikacja'), t);
+  assert.ok(t.includes('kwalifikacja do sprawdzenia'), t);
   assert.ok(!t.includes('Uzupełnij ankietę'), t);
 });
 
@@ -473,7 +473,7 @@ test('komunikat o wstępności: wymienia kilka powodów naraz', () => {
   const t = Audit.provisionalText(ev({ 10: 'tak', 2: 'nie' }));
   assert.ok(t.includes('pytania bez odpowiedzi: 12 z 14'), t);
   assert.ok(t.includes('pytanie 1'), t);
-  assert.ok(t.includes('sprzeczna kwalifikacja'), t);
+  assert.ok(t.includes('kwalifikacja do sprawdzenia'), t);
 });
 
 /* ===== Druga recenzja: P1-01, P1-02, P1-03 ===== */

@@ -169,7 +169,7 @@ test('P1-03 CSV: jeden komunikat o ponownej kwalifikacji, bez sprzecznych rekome
   const a = { 1: 'tak', 2: 'nie', 3: 'nie', 10: 'tak' };
   const csv = Report.toCsv(ev(a), a, { date: 'x' });
   assert.ok(csv.includes('Ostrzeżenia i powiadomienia kwalifikacyjne'));
-  assert.equal(csv.split('Sprzeczna kwalifikacja').length - 1, 1);
+  assert.equal(csv.split('Niespójna kwalifikacja').length - 1, 1);
   assert.ok(csv.includes('art. 25 ust. 2'));
   assert.ok(!csv.includes('Produkt poza częścią A i B'));
   assert.ok(!csv.includes('wymagany udział jednostki notyfikowanej'));

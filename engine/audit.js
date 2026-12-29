@@ -160,6 +160,15 @@
     });
   }
 
+  /* Wynik: każda niepewna odpowiedź na pytanie kwalifikacyjne 2, 3 lub 10 czyni wynik wstępnym, także gdy pytanie 2 = Tak
+     (pierwszeństwo części A dotyczy wyłącznie rekomendacji procedury). Pytania 4 i 5 obsługuje unresolvedModification. */
+  function unresolvedQualificationForResult(eff) {
+    return PROCEDURE_QUESTIONS.filter(function (id) {
+      var a = eff[id];
+      return a !== 'tak' && a !== 'nie';
+    });
+  }
+
   /* Istotna modyfikacja: nierozstrzygnięta, gdy pytanie 4 nie ma pewnej odpowiedzi (Tak/Nie) albo pytanie 4 = Tak,
      a pytanie 5 nie ma pewnej odpowiedzi. Przy 4 = Nie automatyczne „Nie dotyczy” w pytaniu 5 jest rozstrzygnięciem. */
   function unresolvedModification(eff) {
@@ -181,6 +190,8 @@
 
   var PRECEDENCE_TEXT =
     ' Pytanie 3 również ma odpowiedź „Tak”, ale przy przynależności do części A stosuje się procedurę z udziałem jednostki notyfikowanej z art. 25 ust. 2; warunkowy moduł A z art. 25 ust. 3 (część B) nie jest wtedy właściwą procedurą.';
+  var SCOPE_TEXT = ' Rekomendacja dotyczy maszyny lub produktu powiązanego; dla maszyny nieukończonej właściwe obowiązki trzeba potwierdzić osobno z doradcą.';
+  var SCOPE_SHORT = ' Dotyczy maszyny lub produktu powiązanego; dla maszyny nieukończonej obowiązki potwierdź osobno z doradcą.';
   var PRECEDENCE_SHORT = ' Przy przynależności do części A obowiązuje art. 25 ust. 2, a nie warunkowy moduł A z art. 25 ust. 3.';
 
   function buildNotices(eff) {
@@ -192,8 +203,8 @@
         id: 'kwalifikacja-niepewna',
         tone: 'warn',
         title: 'Kwalifikację produktu trzeba potwierdzić — rekomendacje pojawią się po odpowiedzi „Tak” w pytaniu 1',
-        text: 'Pytanie 1 nie ma odpowiedzi „Tak” (brak odpowiedzi, „Nie wiem”, „Częściowo” lub „Nie dotyczy”): produkt nie jest uznany za poza zakresem rozporządzenia, ale kwalifikacja (art. 2 ust. 1, art. 3 pkt 1, 3 i 10) nie jest potwierdzona. Do czasu potwierdzenia, że produkt podlega rozporządzeniu, aplikacja nie pokazuje rekomendacji procedury oceny zgodności ani not o kategorii produktu; pojawią się po odpowiedzi „Tak” w pytaniu 1. Wynik traktuj ostrożnie.',
-        short: 'Kwalifikacja (art. 2 ust. 1, art. 3 pkt 1, 3 i 10) niepotwierdzona: rekomendacje procedury pojawią się po odpowiedzi „Tak” w pytaniu 1.',
+        text: 'Pytanie 1 nie ma odpowiedzi „Tak” (brak odpowiedzi, „Nie wiem”, „Częściowo” lub „Nie dotyczy”): produkt nie jest uznany za poza zakresem rozporządzenia, ale kwalifikacja (art. 2 ust. 1, art. 3 pkt 1, 3 i 10) nie jest potwierdzona. Do czasu potwierdzenia, że produkt podlega rozporządzeniu, aplikacja nie pokazuje rekomendacji procedury oceny zgodności ani not o kategorii produktu; pojawią się po odpowiedzi „Tak” w pytaniu 1. Wynik traktuj ostrożnie.' + SCOPE_TEXT,
+        short: 'Kwalifikacja (art. 2 ust. 1, art. 3 pkt 1, 3 i 10) niepotwierdzona: rekomendacje procedury pojawią się po odpowiedzi „Tak” w pytaniu 1.' + SCOPE_SHORT,
         refs: ['art. 2 ust. 1', 'art. 3 pkt 1', 'art. 3 pkt 3', 'art. 3 pkt 10']
       });
       return n;
@@ -203,8 +214,8 @@
         id: 'kategoria-nierozstrzygnieta',
         tone: 'warn',
         title: 'Kategorię produktu trzeba ustalić — rekomendacja procedury wstrzymana',
-        text: 'Pytania kwalifikacyjne bez rozstrzygnięcia (brak odpowiedzi, „Nie wiem”, „Częściowo” lub „Nie dotyczy”): ' + unresolved.join(', ') + '. Do czasu ustalenia kategorii (załącznik I część A i B, art. 25 ust. 2, 3 i 4) rekomendacja procedury oceny zgodności zależna od tych pytań jest wstrzymana. W szczególności wskazanie „poza częścią A i B — moduł A” wymaga pewnego „Nie” na pytania 2 i 3 oraz braku „Tak” na pytanie 10.',
-        short: 'Kategorię trzeba ustalić (pyt. ' + unresolved.join(', ') + '): rekomendacja procedury wstrzymana; „poza częścią A i B — moduł A” wymaga „Nie” na pyt. 2 i 3 oraz braku „Tak” na pyt. 10.',
+        text: 'Pytania kwalifikacyjne bez rozstrzygnięcia (brak odpowiedzi, „Nie wiem”, „Częściowo” lub „Nie dotyczy”): ' + unresolved.join(', ') + '. Do czasu ustalenia kategorii (załącznik I część A i B, art. 25 ust. 2, 3 i 4) rekomendacja procedury oceny zgodności zależna od tych pytań jest wstrzymana. W szczególności wskazanie „poza częścią A i B — moduł A” wymaga pewnego „Nie” na pytania 2 i 3 oraz braku „Tak” na pytanie 10.' + SCOPE_TEXT,
+        short: 'Kategorię trzeba ustalić (pyt. ' + unresolved.join(', ') + '): rekomendacja procedury wstrzymana; „poza częścią A i B — moduł A” wymaga „Nie” na pyt. 2 i 3 oraz braku „Tak” na pyt. 10.' + SCOPE_SHORT,
         refs: ['zał. I część A', 'zał. I część B', 'art. 25 ust. 2', 'art. 25 ust. 3', 'art. 25 ust. 4']
       });
     }
@@ -212,9 +223,9 @@
       n.push({
         id: 'kwalifikacja-sprzeczna',
         tone: 'warn',
-        title: 'Sprzeczna kwalifikacja — wymagana ponowna kwalifikacja produktu',
-        text: 'Pytanie 10 ma odpowiedź „Tak” (uczenie maszynowe w funkcjach bezpieczeństwa — załącznik I część A pkt 5 i 6), a pytanie 2 — „Nie” (produkt poza częścią A). Odpowiedzi wzajemnie się wykluczają, więc rekomendacja procedury oceny zgodności (art. 25 ust. 2) jest wstrzymana do czasu ponownej kwalifikacji produktu. Ustal, czy produkt należy do części A, i popraw odpowiedzi na pytania 2, 3 i 10.',
-        short: 'Sprzeczna kwalifikacja (pyt. 2 i 10; zał. I część A pkt 5 i 6, art. 25 ust. 2): rekomendacja procedury wstrzymana do ponownej kwalifikacji.',
+        title: 'Niespójna kwalifikacja — trzeba sprawdzić kwalifikację produktu',
+        text: 'Pytanie 10 ma odpowiedź „Tak” (uczenie maszynowe w funkcjach bezpieczeństwa — załącznik I część A pkt 5 i 6), a pytanie 2 — „Nie” (produkt poza częścią A). Odpowiedzi mogą być niespójne, więc trzeba sprawdzić spójność kwalifikacji (zał. I część A pkt 5 i 6) i ustalić, czy produkt należy do części A. Do czasu sprawdzenia rekomendacja procedury oceny zgodności (art. 25 ust. 2) jest wstrzymana; w razie potrzeby popraw odpowiedzi na pytania 2, 3 i 10.' + SCOPE_TEXT,
+        short: 'Sprawdź spójność kwalifikacji (pyt. 2 i 10; zał. I część A pkt 5 i 6, art. 25 ust. 2): rekomendacja procedury wstrzymana.' + SCOPE_SHORT,
         refs: ['zał. I część A pkt 5', 'zał. I część A pkt 6', 'art. 25 ust. 2']
       });
     }
@@ -223,8 +234,8 @@
         id: 'kat-a',
         tone: 'info',
         title: 'Kategoria z załącznika I część A — procedura z udziałem jednostki notyfikowanej',
-        text: 'Art. 25 ust. 2: producent stosuje jedną z procedur — badanie typu UE (moduł B, załącznik VII) z modułem C (załącznik VIII), pełne zapewnienie jakości (moduł H, załącznik IX) albo weryfikację jednostkową (moduł G, załącznik X). Każda przewiduje udział jednostki notyfikowanej; nie wystarczy wewnętrzna kontrola produkcji.' + (eff['3'] === 'tak' ? PRECEDENCE_TEXT : ''),
-        short: 'Art. 25 ust. 2: procedura z udziałem jednostki notyfikowanej (moduł B z C, H albo G).' + (eff['3'] === 'tak' ? PRECEDENCE_SHORT : ''),
+        text: 'Art. 25 ust. 2: producent stosuje jedną z procedur — badanie typu UE (moduł B, załącznik VII) z modułem C (załącznik VIII), pełne zapewnienie jakości (moduł H, załącznik IX) albo weryfikację jednostkową (moduł G, załącznik X). Każda przewiduje udział jednostki notyfikowanej; nie wystarczy wewnętrzna kontrola produkcji.' + (eff['3'] === 'tak' ? PRECEDENCE_TEXT : '') + SCOPE_TEXT,
+        short: 'Art. 25 ust. 2: procedura z udziałem jednostki notyfikowanej (moduł B z C, H albo G).' + (eff['3'] === 'tak' ? PRECEDENCE_SHORT : '') + SCOPE_SHORT,
         refs: ['art. 25 ust. 2', 'zał. I część A']
       });
     }
@@ -233,8 +244,8 @@
         id: 'kat-b',
         tone: 'info',
         title: 'Kategoria z załącznika I część B — warunek dla wewnętrznej kontroli produkcji',
-        text: 'Art. 25 ust. 3: moduł A (załącznik VI) jest dopuszczalny tylko wtedy, gdy produkt zaprojektowano i wytworzono zgodnie z normami zharmonizowanymi lub wspólnymi specyfikacjami właściwymi dla tej kategorii, obejmującymi wszystkie odpowiednie zasadnicze wymagania. W przeciwnym razie stosuje się moduł B+C, H albo G, czyli z udziałem jednostki notyfikowanej.',
-        short: 'Art. 25 ust. 3: moduł A tylko przy zgodności z normami zharmonizowanymi lub wspólnymi specyfikacjami; inaczej udział jednostki notyfikowanej (moduł B z C, H albo G).',
+        text: 'Art. 25 ust. 3: moduł A (załącznik VI) jest dopuszczalny tylko wtedy, gdy produkt zaprojektowano i wytworzono zgodnie z normami zharmonizowanymi lub wspólnymi specyfikacjami właściwymi dla tej kategorii, obejmującymi wszystkie odpowiednie zasadnicze wymagania. W przeciwnym razie stosuje się moduł B+C, H albo G, czyli z udziałem jednostki notyfikowanej.' + SCOPE_TEXT,
+        short: 'Art. 25 ust. 3: moduł A tylko przy zgodności z normami zharmonizowanymi lub wspólnymi specyfikacjami obejmującymi wszystkie odpowiednie zasadnicze wymagania; inaczej udział jednostki notyfikowanej (moduł B z C, H albo G).' + SCOPE_SHORT,
         refs: ['art. 25 ust. 3', 'zał. I część B']
       });
     }
@@ -243,8 +254,8 @@
         id: 'kat-brak',
         tone: 'info',
         title: 'Produkt poza częścią A i B załącznika I',
-        text: 'Art. 25 ust. 4: jeżeli produkt nie jest wymieniony ani w części A, ani w części B — moduł A.',
-        short: 'Art. 25 ust. 4: poza częścią A i B załącznika I — moduł A.',
+        text: 'Art. 25 ust. 4: jeżeli produkt nie jest wymieniony ani w części A, ani w części B — moduł A.' + SCOPE_TEXT,
+        short: 'Art. 25 ust. 4: poza częścią A i B załącznika I — moduł A.' + SCOPE_SHORT,
         refs: ['art. 25 ust. 4']
       });
     }
@@ -253,8 +264,8 @@
         id: 'ml',
         tone: 'info',
         title: 'Uczenie maszynowe w funkcjach bezpieczeństwa',
-        text: 'Załącznik I część A pkt 5 i 6 oraz art. 25 ust. 2: wymagany udział jednostki notyfikowanej (zob. pytanie 2). Pytania 11 i 12 dotyczą takiej maszyny.',
-        short: 'Zał. I część A pkt 5 i 6 oraz art. 25 ust. 2: wymagany udział jednostki notyfikowanej.',
+        text: 'Załącznik I część A pkt 5 i 6 oraz art. 25 ust. 2: wymagany udział jednostki notyfikowanej (zob. pytanie 2). Pytania 11 i 12 dotyczą takiej maszyny.' + SCOPE_TEXT,
+        short: 'Zał. I część A pkt 5 i 6 oraz art. 25 ust. 2: wymagany udział jednostki notyfikowanej.' + SCOPE_SHORT,
         refs: ['zał. I część A pkt 5', 'zał. I część A pkt 6', 'art. 25 ust. 2']
       });
     }
@@ -332,6 +343,7 @@
     var gateUnresolved = !outOfScope && eff['1'] !== 'tak';
     var qualificationConflict = !outOfScope && hasQualificationConflict(eff);
     var qualUnresolved = outOfScope ? [] : unresolvedQualification(eff);
+    var qualResultUnresolved = outOfScope ? [] : unresolvedQualificationForResult(eff);
     var modUnresolved = outOfScope ? [] : unresolvedModification(eff);
     var ndCount = 0;
     obligations.forEach(function (q) {
@@ -423,9 +435,11 @@
           level = 'srednie';
           risk.reasons.push('Kwalifikacja produktu (pytanie 1) nie jest rozstrzygnięta — poziom niski nie może być ostateczny.');
         }
-        if (level === 'niskie' && qualUnresolved.length && !qualificationConflict) {
+        if (level === 'niskie' && qualResultUnresolved.length && !qualificationConflict) {
           level = 'srednie';
-          risk.reasons.push('Kategoria produktu nie jest rozstrzygnięta (pytania ' + qualUnresolved.join(', ') + ') — poziom niski nie może być ostateczny.');
+          risk.reasons.push(qualUnresolved.length
+            ? 'Kategoria produktu nie jest rozstrzygnięta (pytania ' + qualUnresolved.join(', ') + ') — poziom niski nie może być ostateczny.'
+            : 'Odpowiedź kwalifikacyjna bez pewnego „Tak” lub „Nie” (pytania ' + qualResultUnresolved.join(', ') + ') — poziom niski nie może być ostateczny, choć rekomendacja procedury wynika z części A.');
         }
         if (level === 'niskie' && modUnresolved.length) {
           level = 'srednie';
@@ -436,13 +450,13 @@
         }
         if (level === 'niskie' && qualificationConflict) {
           level = 'srednie';
-          risk.reasons.push('Odpowiedzi kwalifikacyjne są sprzeczne (pytania 2 i 10) — poziom niski nie może być ostateczny.');
+          risk.reasons.push('Odpowiedzi kwalifikacyjne wymagają sprawdzenia spójności (pytania 2 i 10) — poziom niski nie może być ostateczny.');
         }
       }
       risk.level = level;
       risk.label = RISK_LABELS[level];
     }
-    if (!outOfScope) risk.provisional = unanswered > 0 || gateUnresolved || qualificationConflict || qualUnresolved.length > 0 || modUnresolved.length > 0 || limited.limited;
+    if (!outOfScope) risk.provisional = unanswered > 0 || gateUnresolved || qualificationConflict || qualResultUnresolved.length > 0 || modUnresolved.length > 0 || limited.limited;
     risk.display = risk.level !== 'brak' && risk.provisional ? risk.label + ' (wstępne)' : risk.label;
     var blocks = BLOCKS.map(function (b) {
       var s = blockStats(b, eff);
@@ -465,7 +479,7 @@
         scoredUnanswered: scoredUnanswered,
         unanswered: unanswered
       },
-      qualification: { gateUnresolved: gateUnresolved, conflict: qualificationConflict, unresolved: qualUnresolved, modificationUnresolved: modUnresolved, procedure: outOfScope ? null : procedureState(eff) },
+      qualification: { gateUnresolved: gateUnresolved, conflict: qualificationConflict, unresolved: qualUnresolved, resultUnresolved: qualResultUnresolved, modificationUnresolved: modUnresolved, procedure: outOfScope ? null : procedureState(eff) },
       limitedScope: limited,
       score: score,
       risk: risk,
@@ -510,10 +524,14 @@
       reasons.push('kwalifikacja produktu (pytanie 1) nie jest rozstrzygnięta');
     }
     if (result.qualification.conflict) {
-      reasons.push('sprzeczna kwalifikacja (pytania 2 i 10) — zob. komunikat o ponownej kwalifikacji produktu');
+      reasons.push('kwalifikacja do sprawdzenia (pytania 2 i 10) — zob. komunikat o spójności kwalifikacji produktu');
     }
     if (result.qualification.unresolved && result.qualification.unresolved.length) {
       reasons.push('kategoria produktu nie jest rozstrzygnięta (pytania ' + result.qualification.unresolved.join(', ') + ': brak odpowiedzi, „Nie wiem”, „Częściowo” lub „Nie dotyczy”) — rekomendacja procedury wstrzymana');
+    }
+    var ru = result.qualification.resultUnresolved || [];
+    if (ru.length && !(result.qualification.unresolved && result.qualification.unresolved.length) && !result.qualification.conflict) {
+      reasons.push('odpowiedź kwalifikacyjna bez pewnego „Tak” lub „Nie” (pytania ' + ru.join(', ') + ') — procedura wynika z części A, ale odpowiedź wymaga weryfikacji');
     }
     if (result.qualification.modificationUnresolved && result.qualification.modificationUnresolved.length) {
       reasons.push('istotna modyfikacja nie jest rozstrzygnięta (pytanie ' + result.qualification.modificationUnresolved[0] + ': brak pewnej odpowiedzi „Tak” lub „Nie”)');
