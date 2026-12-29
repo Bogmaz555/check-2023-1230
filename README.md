@@ -46,11 +46,11 @@ Specyfikacja liczy braki „wyłącznie na pytania o obowiązki”. Pytania 1–
 
 W bloku 1 i 2 nie ma więc pytań punktowanych — na wykresie widać je jako „pytania kwalifikacyjne — bez punktacji”.
 
-Odpowiedzi dostępne przy pytaniach kwalifikacyjnych to „Tak”, „Nie”, „Nie wiem” — „Częściowo” nie ma tam sensu. „Nie dotyczy” można wybrać tylko tam, gdzie pytanie ma warunek wstępny (pytania 11, 12, 13), zgodnie ze specyfikacją; pytanie 5 przyjmuje „Nie dotyczy” automatycznie.
+Przy **każdym** pytaniu dostępnych jest wszystkie pięć odpowiedzi: Tak / Częściowo / Nie / Nie dotyczy / Nie wiem. Podpowiedź przy pytaniach z warunkiem wstępnym (10–13) mówi, kiedy wybrać „Nie dotyczy”. Pytanie 5 jest ustawiane na „Nie dotyczy” automatycznie, gdy pytanie 4 = „Nie”; w pozostałych przypadkach można je wybrać ręcznie.
 
 ### Odpowiedzi i punktacja
 
-Specyfikacja wymienia cztery odpowiedzi (Tak, Nie, Nie wiem, Nie dotyczy). Aplikacja dodaje „Częściowo” jako **odpowiedź pośrednią** przy pytaniach o obowiązki (np. instrukcja jest, ale cyfrowa nie spełnia wszystkich warunków). Nie jest to kategoria z przepisu — to uproszczenie robocze.
+Specyfikacja wymienia cztery odpowiedzi (Tak, Nie, Nie wiem, Nie dotyczy). Aplikacja dodaje „Częściowo” jako **odpowiedź pośrednią** (np. instrukcja jest, ale cyfrowa nie spełnia wszystkich warunków). Nie jest to kategoria z przepisu — to uproszczenie robocze. Wszystkie pięć odpowiedzi jest dostępnych przy każdym pytaniu, ale ich skutek zależy od rodzaju pytania.
 
 | Odpowiedź | Punkty | Dodatkowo |
 |---|---|---|
@@ -58,11 +58,20 @@ Specyfikacja wymienia cztery odpowiedzi (Tak, Nie, Nie wiem, Nie dotyczy). Aplik
 | Częściowo | 0,5 | pozycja na liście luk |
 | Nie | 0 | luka; przy obowiązku krytycznym — czerwona flaga |
 | Nie wiem | 0 | pozycja na osobnej liście „Do weryfikacji”, nie na liście luk |
-| Nie dotyczy | wyłączone z mianownika | |
+| Nie dotyczy | wyłączone z mianownika | także przy pytaniach kwalifikacyjnych — bez powiadomień i bez wpływu na wynik |
+
+**Pytania kwalifikacyjne, bramka i zdarzenie (1–5, 10)** nie są punktowane, więc odpowiedzi działają tak:
+
+| Odpowiedź | Skutek |
+|---|---|
+| Tak / Nie | jak w sekcji „Logika warunkowa” poniżej (powiadomienia, brak punktów) |
+| Częściowo | nie jest brakiem obowiązku, ale nie jest pewną odpowiedzią: pozycja na liście „Do weryfikacji” z krótkim opisem, bez punktów, bez luki i flagi |
+| Nie wiem | pozycja na liście „Do weryfikacji”, bez punktów |
+| Nie dotyczy | pytanie pominięte, bez skutku |
 
 `wskaźnik = suma punktów / liczba pytań mających zastosowanie × 100`
 
-- Gdy wszystkie odpowiedzi o obowiązki to „Nie dotyczy” (mianownik 0), aplikacja pokazuje „Brak pytań mających zastosowanie” — bez procentu, bez NaN i bez 0%.
+- Gdy wszystkie 8 pytań punktowanych ma odpowiedź „Nie dotyczy” (mianownik 0), aplikacja pokazuje „Brak pytań mających zastosowanie” — bez procentu, bez NaN, bez 0% i z poziomem „Nie oceniono” (bez oceny ryzyka). Da się to uzyskać w interfejsie i jest pokryte testami.
 - **Pytania bez odpowiedzi** nie są liczone ani jako „Nie”, ani jako „Tak”. Wskaźnik liczy się z pytań o obowiązki, na które odpowiedziano; aplikacja pokazuje postęp (np. „5 z 14”) i ostrzeżenie, a poziom ryzyka jest oznaczony jako wstępny. Bez żadnej odpowiedzi wskaźnika nie ma.
 - Wskaźnik jest pomocniczy. To nie jest procent zgodności ani ocena prawna.
 
@@ -70,10 +79,11 @@ Specyfikacja wymienia cztery odpowiedzi (Tak, Nie, Nie wiem, Nie dotyczy). Aplik
 
 - **Pytanie 1 = Nie**: rozporządzenie nie ma zastosowania do tego produktu. Aplikacja pokazuje informację, że kwalifikację warto potwierdzić, nie liczy wyniku, nie pokazuje flag ani luk i nie mówi o „zgodności”.
 - **Pytanie 1 = Nie wiem**: pozycja w „Do weryfikacji”, ocena trwa.
+- **Pytanie 1 = Częściowo**: produkt nie jest uznany za poza zakresem; aplikacja pokazuje uwagę, że kwalifikację trzeba doprecyzować, i dodaje pytanie do „Do weryfikacji”.
 - **Pytanie 4 = Nie**: pytanie 5 jest automatycznie „Nie dotyczy”.
 - **Pytania 4 i 5 = Tak**: istotna modyfikacja (art. 3 pkt 16, art. 18). Aplikacja wyświetla powiadomienie, że zakład jest wtedy uznawany za producenta, z zastrzeżeniem, że art. 18 stosuje się od 20 stycznia 2027 r. To powiadomienie **nie zmienia wskaźnika ani poziomu ryzyka** — samo zdarzenie nie jest brakiem; jeśli zakład nie spełnia potem obowiązków, wykażą to pytania 6–9.
 - **Pytania 2, 3, 10**: patrz wyżej (powiadomienia o procedurze; „Nie” w obu pytaniach 2 i 3 → art. 25 ust. 4, moduł A). Aplikacja ostrzega o niespójności, gdy pytanie 10 = Tak, a pytanie 2 = Nie, albo gdy pytanie 10 = Tak, a pytania 11 lub 12 = Nie dotyczy.
-- **Nie wiem na pytaniu klasyfikacyjnym** trafia do „Do weryfikacji”, bo bez odpowiedzi nie wiadomo, jaka procedura obowiązuje.
+- **Nie wiem lub Częściowo na pytaniu klasyfikacyjnym** trafia do „Do weryfikacji”, bo bez odpowiedzi nie wiadomo, jaka procedura obowiązuje.
 
 ### Czerwone flagi
 
@@ -102,11 +112,12 @@ Dodatkowo poziom „niskie” nie jest przyznawany (zostaje „średnie”), gdy
 
 ### Lista luk
 
-Kolejność: czerwone flagi → „Nie” → „Częściowo”; w grupie najpierw obowiązki krytyczne, potem numer pytania. Każda pozycja ma odwołanie do artykułu, załącznika i punktu oraz krótkie działanie wynikające z treści specyfikacji. „Nie wiem” trafia na osobną listę „Do weryfikacji” z wskazówką, co sprawdzić.
+Kolejność: czerwone flagi → „Nie” → „Częściowo”; w grupie najpierw obowiązki krytyczne, potem numer pytania. Każda pozycja ma odwołanie do artykułu, załącznika i punktu oraz krótkie działanie wynikające z treści specyfikacji. „Nie wiem” (oraz „Częściowo” przy pytaniach kwalifikacyjnych) trafia na osobną listę „Do weryfikacji” z wskazówką, co sprawdzić.
 
 ## Wydruk i eksport
 
-- **Wydruk** (`Drukuj kartę (A4)`): zwarta karta — wynik, ryzyko, czerwone flagi, wykres, luki, „Do weryfikacji” i stopka zastrzeżeń; formularz i przyciski są ukryte.
+- **Wydruk** (`Drukuj kartę (A4)`): zwarta karta — wynik, ryzyko, czerwone flagi, wykres, luki, „Do weryfikacji” i stopka zastrzeżeń; formularz i przyciski są ukryte. Notatki kwalifikacyjne są w druku skrócone do jednego zdania z odwołaniem, a odstępy i czcionki — zmniejszone, by typowy stan zmieścił się na jednej stronie A4 (przy długiej liście luk dopuszczalna jest druga, bez pustych obszarów). Pełne uzasadnienia są widoczne tylko na ekranie.
+- **Wykres**: przypis „* nie wszystkie pytania bloku wypełniono…” pojawia się tylko wtedy, gdy któryś blok jest niekompletny, a gwiazdką oznaczone są wyłącznie te bloki.
 - **CSV**: UTF-8 z BOM, separator średnik, polskie nagłówki, escapowanie cudzysłowów, średników i nowych linii, neutralizacja formuł (wartości zaczynające się od `=`, `+`, `-`, `@`, tabulatora lub CR dostają apostrof na początku). Plik zawiera podsumowanie, wynik wg bloków, pełną tabelę odpowiedzi, luki, pozycje do weryfikacji i zastrzeżenie. Nie zawiera danych osobowych — aplikacja ich nie zbiera.
 
 ## Publikacja na GitHub Pages

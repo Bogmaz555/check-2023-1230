@@ -10,6 +10,7 @@
   var TONE = { wysokie: 'bad', srednie: 'warn', niskie: 'ok', brak: 'info' };
 
   var answers = loadAnswers();
+  var radios = {}; // id pytania → { odpowiedź: element input }
 
   function loadAnswers() {
     try {
@@ -51,6 +52,7 @@
   function renderForm() {
     var root = document.getElementById('form-root');
     root.textContent = '';
+    radios = {};
     Data.BLOCKS.forEach(function (block) {
       var sec = el('section', { class: 'block', 'aria-labelledby': 'blok-' + block.id });
       sec.appendChild(el('h3', { id: 'blok-' + block.id, text: 'Blok ' + block.id + '. ' + block.title }));
@@ -83,10 +85,12 @@
     fs.appendChild(det);
 
     var seg = el('div', { class: 'segmented', role: 'presentation' });
+    radios[q.id] = {};
     ORDER.forEach(function (a) {
       if (q.allowed.indexOf(a) === -1) return;
       var id = 'q-' + q.id + '-' + a;
       var input = el('input', { type: 'radio', name: 'q-' + q.id, id: id, value: a });
+      radios[q.id][a] = input;
       if (answers[q.id] === a) input.checked = true;
       input.addEventListener('change', function () {
         answers[q.id] = a;
@@ -108,10 +112,11 @@
     Data.QUESTIONS.forEach(function (q) {
       if (!q.autoNaWhen) return;
       var auto = answers[q.autoNaWhen.id] === q.autoNaWhen.answer;
-      var inputs = document.querySelectorAll('input[name="q-' + q.id + '"]');
-      Array.prototype.forEach.call(inputs, function (i) {
+      // Przy automatycznym „Nie dotyczy” pokazujemy tę odpowiedź jako zaznaczoną i blokujemy wybór.
+      Object.keys(radios[q.id] || {}).forEach(function (a) {
+        var i = radios[q.id][a];
         i.disabled = auto;
-        if (auto) i.checked = false;
+        i.checked = auto ? a === 'nd' : answers[q.id] === a;
       });
       var note = document.getElementById('auto-' + q.id);
       if (note) note.hidden = !auto;
@@ -149,6 +154,7 @@
     head.appendChild(el('span', { class: 'answer-tag', text: 'Odpowiedź: ' + item.answerLabel }));
     li.appendChild(head);
     li.appendChild(el('div', { class: 'gap-ref' }, [el('span', { class: 'ref-label', text: 'Odwołanie: ' }), refList(item)]));
+    if (mode === 'verify' && item.note) li.appendChild(el('p', { class: 'gap-note', text: item.note }));
     li.appendChild(el('p', { class: 'gap-action' }, [el('strong', { text: mode === 'verify' ? 'Co sprawdzić: ' : 'Działanie: ' }), mode === 'verify' ? item.check : item.action]));
     return li;
   }
@@ -238,7 +244,7 @@
       body.appendChild(el('p', { class: 'warnings', text: w }));
     });
     r.notices.forEach(function (n) {
-      body.appendChild(el('div', { class: 'notice tone-' + n.tone }, [el('strong', { text: n.title }), el('p', { text: n.text })]));
+      body.appendChild(el('div', { class: 'notice tone-' + n.tone }, [el('strong', { text: n.title }), el('p', { class: 'notice-full', text: n.text }), el('p', { class: 'notice-short', text: n.short || n.text })]));
     });
 
     // Wykres
@@ -259,9 +265,9 @@
     }
 
     // Do weryfikacji
-    body.appendChild(el('h3', { text: 'Do weryfikacji — „Nie wiem” (' + r.toVerify.length + ')' }));
+    body.appendChild(el('h3', { text: 'Do weryfikacji (' + r.toVerify.length + ')' }));
     if (r.toVerify.length) {
-      body.appendChild(el('p', { class: 'hint', text: '„Nie wiem” daje 0 punktów i nie jest zgodnością. Ustal stan faktyczny i odpowiedz ponownie.' }));
+      body.appendChild(el('p', { class: 'hint', text: '„Nie wiem” daje 0 punktów i nie jest zgodnością. „Częściowo” przy pytaniu kwalifikacyjnym nie jest brakiem obowiązku, ale też nie jest pewną odpowiedzią (bez punktów). Ustal stan faktyczny i odpowiedz ponownie.' }));
       body.appendChild(el('ol', { class: 'gaps' }, r.toVerify.map(function (v, i) {
         return itemNode(v, i, 'verify');
       })));

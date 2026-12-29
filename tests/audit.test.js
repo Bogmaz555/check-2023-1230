@@ -60,11 +60,76 @@ test('wszystkie odpowiedzi Nie dotyczy: brak pytań mających zastosowanie, bez 
   assert.ok(!JSON.stringify(r).includes('NaN'));
 });
 
-test('pytania obowiązkowe bez dopuszczalnego „Nie dotyczy”: taka odpowiedź jest ignorowana', () => {
-  const r = ev({ 6: 'nd' });
-  assert.deepEqual(r.invalid, ['6']);
-  assert.equal(r.effective['6'], null);
-  assert.equal(r.score.state, 'brak-odpowiedzi');
+test('przy każdym pytaniu dostępnych jest wszystkie 5 odpowiedzi', () => {
+  Data.QUESTIONS.forEach((q) => {
+    assert.deepEqual([...q.allowed].sort(), ['czesciowo', 'nd', 'nie', 'niewiem', 'tak'], q.id);
+  });
+  Data.QUESTIONS.forEach((q) => {
+    ['tak', 'czesciowo', 'nie', 'nd', 'niewiem'].forEach((a) => {
+      assert.deepEqual(ev({ [q.id]: a }).invalid, [], q.id + '/' + a);
+    });
+  });
+});
+
+test('Nie dotyczy przy dowolnym obowiązku wyłącza go z mianownika', () => {
+  const r = ev({ 6: 'nd', 7: 'tak' });
+  assert.deepEqual(r.invalid, []);
+  assert.equal(r.score.applicable, 1);
+  assert.equal(r.score.percent, 100);
+});
+
+test('wszystkie 8 pytań punktowanych = Nie dotyczy: „Brak pytań mających zastosowanie”, bez NaN, 0% i oceny ryzyka', () => {
+  const r = ev(all('nd'));
+  assert.equal(r.score.state, 'brak-zastosowania');
+  assert.equal(r.score.percent, null);
+  assert.equal(Audit.scoreText(r), 'Brak pytań mających zastosowanie');
+  assert.equal(r.risk.level, 'brak');
+  assert.equal(r.risk.label, 'Nie oceniono');
+  assert.equal(r.redFlags.length, 0);
+  assert.equal(r.gaps.length, 0);
+  assert.ok(!JSON.stringify(r).includes('NaN'));
+  assert.ok(!/0%/.test(Audit.scoreText(r)));
+});
+
+test('Nie dotyczy przy pytaniu kwalifikacyjnym nie daje powiadomień, luk ani wpływu na wynik', () => {
+  const base = ev({ 6: 'tak', 7: 'nie' });
+  const r = ev({ 6: 'tak', 7: 'nie', 1: 'nd', 2: 'nd', 3: 'nd', 4: 'nd', 5: 'nd', 10: 'nd' });
+  assert.equal(r.mode, 'normalny');
+  assert.equal(r.score.percent, base.score.percent);
+  assert.equal(r.notices.length, 0);
+  assert.equal(r.toVerify.length, 0);
+});
+
+test('Częściowo przy pytaniu kwalifikacyjnym: do weryfikacji z opisem, bez punktów, bez luki i flagi', () => {
+  [1, 2, 3, 4, 5, 10].forEach((id) => {
+    const base = ev({ 6: 'tak', 7: 'nie' });
+    const r = ev({ 6: 'tak', 7: 'nie', [id]: 'czesciowo' });
+    assert.equal(r.score.points, base.score.points, 'pytanie ' + id);
+    assert.equal(r.score.applicable, base.score.applicable);
+    assert.equal(r.gaps.length, base.gaps.length);
+    assert.equal(r.redFlags.length, base.redFlags.length);
+    const v = r.toVerify.find((x) => x.id === String(id));
+    assert.ok(v, 'pytanie ' + id + ' na liście do weryfikacji');
+    assert.equal(v.answerLabel, 'Częściowo');
+    assert.ok(v.note.includes('nie jest brakiem obowiązku'));
+  });
+});
+
+test('pytanie 1 = Częściowo: produkt nie jest poza zakresem, jest uwaga o doprecyzowaniu kwalifikacji', () => {
+  const r = ev({ 1: 'czesciowo', 6: 'tak' });
+  assert.equal(r.mode, 'normalny');
+  assert.equal(r.score.percent, 100);
+  const n = r.notices.find((x) => x.id === 'kwalifikacja-niepewna');
+  assert.ok(n && /doprecyzowa/.test(n.text));
+  assert.ok(r.toVerify.some((v) => v.id === '1'));
+});
+
+test('pytanie 5: automatyczne Nie dotyczy przy pytaniu 4 = Nie, a ręczne Nie dotyczy działa przy 4 = Tak', () => {
+  assert.equal(ev({ 4: 'nie', 5: 'tak' }).effective['5'], 'nd');
+  const r = ev({ 4: 'tak', 5: 'nd' });
+  assert.equal(r.effective['5'], 'nd');
+  assert.equal(r.notices.length, 0);
+  assert.deepEqual(r.invalid, []);
 });
 
 test('brak odpowiedzi: brak wyniku, brak udawania pełnego wyniku', () => {

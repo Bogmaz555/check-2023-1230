@@ -103,7 +103,7 @@ test('interfejs: formularz ma 14 pytań w fieldset z legend, a wyniki renderują
   });
   assert.equal(fieldsets, 14);
   assert.equal(legends, 14);
-  assert.ok(radios >= 14 * 3);
+  assert.equal(radios, 14 * 5);
   const results = document.getElementById('results-body').textContent;
   assert.ok(results.includes('Brak odpowiedzi'));
   assert.ok(!results.includes('NaN'));
@@ -127,4 +127,45 @@ test('interfejs: pytanie 4 = Nie wyłącza pytanie 5', () => {
     .find((i) => i.attrs.value === 'nie')
     .listeners.change.forEach((fn) => fn());
   document.querySelectorAll('input[name="q-5"]').forEach((i) => assert.equal(i.disabled, true));
+});
+
+test('interfejs: przy każdym pytaniu są wszystkie 5 odpowiedzi', () => {
+  const { document } = boot();
+  ['1', '2', '3', '4', '5', '6', '7', '8', '9', '9a', '10', '11', '12', '13'].forEach((id) => {
+    const vals = document.querySelectorAll('input[name="q-' + id + '"]').map((i) => i.attrs.value).sort();
+    assert.deepEqual(vals, ['czesciowo', 'nd', 'nie', 'niewiem', 'tak'], id);
+  });
+});
+
+test('interfejs: „Nie dotyczy” przy wszystkich obowiązkach pokazuje „Brak pytań mających zastosowanie”', () => {
+  const { document } = boot();
+  ['6', '7', '8', '9', '9a', '11', '12', '13'].forEach((id) => {
+    document
+      .querySelectorAll('input[name="q-' + id + '"]')
+      .find((i) => i.attrs.value === 'nd')
+      .listeners.change.forEach((fn) => fn());
+  });
+  const results = document.getElementById('results-body').textContent;
+  assert.ok(results.includes('Brak pytań mających zastosowanie'));
+  assert.ok(!results.includes('NaN'));
+  assert.ok(!/(?<![\d,])0%/.test(results), 'brak samodzielnego 0%');
+  assert.ok(results.includes('Nie oceniono'));
+});
+
+test('interfejs: pytanie 5 — automatyczne Nie dotyczy po 4 = Nie, ręczne wybranie przy innej odpowiedzi na 4', () => {
+  const { document } = boot();
+  const pick = (id, v) =>
+    document
+      .querySelectorAll('input[name="q-' + id + '"]')
+      .find((i) => i.attrs.value === v)
+      .listeners.change.forEach((fn) => fn());
+  pick('4', 'nie');
+  const q5 = document.querySelectorAll('input[name="q-5"]');
+  assert.ok(q5.every((i) => i.disabled));
+  assert.equal(q5.find((i) => i.attrs.value === 'nd').checked, true);
+  pick('4', 'tak');
+  const q5b = document.querySelectorAll('input[name="q-5"]');
+  assert.ok(q5b.every((i) => !i.disabled));
+  pick('5', 'nd');
+  assert.ok(document.getElementById('results-body').textContent.length > 0);
 });

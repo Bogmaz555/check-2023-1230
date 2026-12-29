@@ -45,7 +45,11 @@
     var labelW = 250;
     var barX = labelW + 10;
     var barW = 300;
-    var H = top + blocks.length * rowH + 30;
+    var anyIncomplete = blocks.some(function (b) {
+      return b.state === 'wynik' && b.incomplete;
+    });
+    // Stopka z przypisem tylko wtedy, gdy któryś blok jest oznaczony gwiazdką.
+    var H = top + blocks.length * rowH + (anyIncomplete ? 32 : 14);
     var desc = blocks.map(blockText).join('. ') + '.';
     var out = [];
     out.push(
@@ -76,7 +80,9 @@
       out.push('<line class="svg-grid" x1="' + x + '" y1="' + top + '" x2="' + x + '" y2="' + (top + blocks.length * rowH - 6) + '"/>');
       out.push('<text class="svg-text-muted" x="' + (x - 12) + '" y="' + (top + blocks.length * rowH + 8) + '">' + t + '%</text>');
     });
-    out.push('<text class="svg-text-muted" x="0" y="' + (H - 4) + '">* nie wszystkie pytania bloku wypełniono; wynik liczony z udzielonych odpowiedzi</text>');
+    if (anyIncomplete) {
+      out.push('<text class="svg-text-muted" x="0" y="' + (H - 4) + '">* nie wszystkie pytania bloku wypełniono; wynik liczony z udzielonych odpowiedzi</text>');
+    }
     out.push('</svg>');
     return out.join('');
   }
@@ -122,7 +128,7 @@
     lines.push(row(['Pytania o obowiązki z odpowiedzią', result.progress.scoredAnswered + ' z ' + result.progress.scoredTotal]));
     lines.push(row(['Liczba czerwonych flag', result.redFlags.length]));
     lines.push(row(['Liczba luk (Nie i Częściowo)', result.gaps.length]));
-    lines.push(row(['Liczba pozycji do weryfikacji (Nie wiem)', result.toVerify.length]));
+    lines.push(row(['Liczba pozycji do weryfikacji (Nie wiem i Częściowo przy pytaniach kwalifikacyjnych)', result.toVerify.length]));
     lines.push('');
 
     lines.push(row(['Wynik wg bloków']));
@@ -167,10 +173,10 @@
     });
     lines.push('');
 
-    lines.push(row(['Do weryfikacji (Nie wiem)']));
-    lines.push(row(['Lp.', 'Nr', 'Pytanie', 'Obowiązek krytyczny', 'Odwołanie', 'Co sprawdzić']));
+    lines.push(row(['Do weryfikacji (Nie wiem; Częściowo przy pytaniach kwalifikacyjnych)']));
+    lines.push(row(['Lp.', 'Nr', 'Pytanie', 'Odpowiedź', 'Obowiązek krytyczny', 'Odwołanie', 'Co sprawdzić']));
     result.toVerify.forEach(function (v, i) {
-      lines.push(row([i + 1, v.nr, v.short, v.critical ? 'tak' : 'nie', v.basis, v.check]));
+      lines.push(row([i + 1, v.nr, v.short, v.answerLabel, v.critical ? 'tak' : 'nie', v.basis, (v.note ? v.note + ' ' : '') + v.check]));
     });
     lines.push('');
 

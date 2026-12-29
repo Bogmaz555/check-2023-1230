@@ -55,6 +55,27 @@ test('SVG: wynik niepełny oznaczony gwiazdką, a opis zawiera wszystkie bloki',
   Data.BLOCKS.forEach((b) => assert.ok(svg.includes(b.short.replace(/&/g, '&amp;')), b.short));
 });
 
+test('SVG: przypis o niekompletnych blokach tylko gdy jakiś blok jest niekompletny; gwiazdka tylko przy nich', () => {
+  const full = { 6: 'tak', 7: 'tak', 8: 'tak', 9: 'tak', '9a': 'tak', 11: 'tak', 12: 'tak', 13: 'tak' };
+  const svgFull = Report.chartSvg(ev(full).blocks);
+  assert.ok(!svgFull.includes('nie wszystkie pytania bloku'));
+  assert.ok(!svgFull.includes('*'));
+  const h = (svg) => Number(/viewBox="0 0 \d+ (\d+)"/.exec(svg)[1]);
+  const part = Object.assign({}, full);
+  delete part['8']; // niekompletny tylko blok 4 (8, 9, 9a)
+  const svgPart = Report.chartSvg(ev(part).blocks);
+  assert.ok(svgPart.includes('nie wszystkie pytania bloku'));
+  assert.equal((svgPart.match(/ \*</g) || []).length, 1);
+  assert.ok(h(svgPart) > h(svgFull), 'bez przypisu SVG jest niższy');
+});
+
+test('SVG: wysokość bez przypisu nie zostawia pustego pasa pod osią', () => {
+  const svg = Report.chartSvg(ev({ 6: 'tak', 7: 'tak', 8: 'tak', 9: 'tak', '9a': 'tak', 11: 'tak', 12: 'tak', 13: 'tak' }).blocks);
+  const H = Number(/viewBox="0 0 \d+ (\d+)"/.exec(svg)[1]);
+  const ys = [...svg.matchAll(/ y="([\d.]+)"/g)].map((m) => Number(m[1]));
+  assert.ok(H - Math.max(...ys) <= 16, 'H=' + H + ' maxY=' + Math.max(...ys));
+});
+
 test('SVG: wartość poza zakresem jest ograniczana, a tekst escapowany', () => {
   const blocks = [{ short: 'A <b> & "c"', state: 'wynik', percent: 140, incomplete: false }];
   const svg = Report.chartSvg(blocks);
@@ -105,7 +126,7 @@ test('CSV: pełna tabela odpowiedzi, podsumowanie, luki i do weryfikacji', () =>
   Data.QUESTIONS.forEach((q) => assert.ok(csv.includes(q.nr), q.nr));
   assert.ok(csv.includes('Podsumowanie samooceny'));
   assert.ok(csv.includes('Luki i działania priorytetowe'));
-  assert.ok(csv.includes('Do weryfikacji (Nie wiem)'));
+  assert.ok(csv.includes('Do weryfikacji (Nie wiem'));
   assert.ok(csv.includes('Czerwona flaga'));
   assert.ok(csv.includes('Poziom ryzyka;Wysokie'));
   assert.ok(csv.includes('„' + Data.DISCLAIMER + '”'));

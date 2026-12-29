@@ -141,6 +141,8 @@ button.danger-outline { background: #fff; color: var(--danger); border-color: va
 .notice { border-left: 4px solid var(--accent); background: #f8fafc; padding: 0.5rem 0.8rem; margin: 0.6rem 0; border-radius: 0 6px 6px 0; font-size: 0.88rem; }
 .notice.tone-warn { border-color: #b7791f; background: var(--warn-soft); }
 .notice p { margin: 0.25rem 0 0; }
+.notice-short { display: none; }
+.gap-note { margin: 0.25rem 0 0; color: var(--muted); font-size: 0.85rem; }
 
 .chart-host { margin-bottom: 0.8rem; }
 .chart-host svg { width: 100%; height: auto; display: block; background: #fafbfd; border: 1px solid var(--border); border-radius: var(--radius); }
@@ -205,12 +207,18 @@ ol.gaps { list-style: none; padding: 0; margin: 0 0 1rem; display: grid; gap: 0.
   .redflags h3 { font-size: 10pt; margin: 0; }
   .redflags .hint { display: none; }
   .redflags li { font-size: 8pt; margin: 0.05rem 0; }
-  .warnings, .notice, .decision { font-size: 7.5pt; padding: 0.15rem 0.4rem; margin: 0.2rem 0; }
-  .chart-host { margin-bottom: 0.3rem; }
-  .chart-host svg { max-height: 150px; }
-  ol.gaps { gap: 0.2rem; margin-bottom: 0.3rem; }
-  .gap { padding: 0.15rem 0.4rem; font-size: 7.5pt; break-inside: avoid; page-break-inside: avoid; }
-  .gap-action { margin-top: 0.1rem; }
+  .warnings, .notice, .decision { font-size: 7pt; line-height: 1.25; padding: 0.1rem 0.4rem; margin: 0.15rem 0; break-inside: avoid; }
+  /* Notatki kwalifikacyjne: w druku jedno zdanie z odwołaniem zamiast pełnego uzasadnienia. */
+  .notice .notice-full, .gap-note { display: none; }
+  .notice .notice-short { display: block; margin: 0.05rem 0 0; }
+  .notice strong { display: none; }
+  .chart-host { margin-bottom: 0.2rem; }
+  .chart-host svg { max-height: 120px; border: none; }
+  ol.gaps { gap: 0.15rem; margin-bottom: 0.2rem; }
+  .gap { padding: 0.1rem 0.4rem; font-size: 7pt; line-height: 1.25; break-inside: avoid; page-break-inside: avoid; }
+  .gap-head { gap: 0.2rem 0.4rem; }
+  .gap-ref { font-size: 6.5pt; margin-top: 0; }
+  .gap-action { margin-top: 0.05rem; font-size: 6.8pt; }
   .gap .hint, p.hint { font-size: 7pt; margin: 0.1rem 0; }
   .badge { font-size: 6.5pt; padding: 0 0.35rem; }
   .site-footer { padding: 0.3rem 0 0; margin-top: 0.3rem; font-size: 6.5pt; line-height: 1.25; max-width: none; }

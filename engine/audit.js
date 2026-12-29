@@ -56,6 +56,9 @@
     return { eff: eff, invalid: invalid };
   }
 
+  var PARTIAL_QUAL_NOTE =
+    'Odpowiedź „Częściowo” przy pytaniu kwalifikacyjnym nie jest brakiem obowiązku, ale nie rozstrzyga, co ma zastosowanie — sprawa do sprawdzenia, bez punktów.';
+
   function makeItem(q, answer, group) {
     return {
       id: q.id,
@@ -70,7 +73,8 @@
       refs: q.refs.slice(),
       basis: q.basis,
       action: q.action || q.check,
-      check: q.check
+      check: q.check,
+      note: group === 'czesciowo-kwal' ? PARTIAL_QUAL_NOTE : ''
     };
   }
 
@@ -131,12 +135,23 @@
 
   function buildNotices(eff) {
     var n = [];
+    if (eff['1'] === 'czesciowo') {
+      n.push({
+        id: 'kwalifikacja-niepewna',
+        tone: 'warn',
+        title: 'Kwalifikację produktu trzeba doprecyzować',
+        text: 'Pytanie 1 ma odpowiedź „Częściowo”: produkt nie jest uznany za poza zakresem rozporządzenia, ale kwalifikacja (art. 2 ust. 1, art. 3 pkt 1, 3 i 10) wymaga doprecyzowania. Do czasu ustalenia kwalifikacji traktuj wynik ostrożnie.',
+        short: 'Kwalifikacja produktu (art. 2 ust. 1, art. 3 pkt 1, 3 i 10) wymaga doprecyzowania.',
+        refs: ['art. 2 ust. 1', 'art. 3 pkt 1', 'art. 3 pkt 3', 'art. 3 pkt 10']
+      });
+    }
     if (eff['2'] === 'tak') {
       n.push({
         id: 'kat-a',
         tone: 'info',
         title: 'Kategoria z załącznika I część A — procedura z udziałem jednostki notyfikowanej',
         text: 'Art. 25 ust. 2: producent stosuje jedną z procedur — badanie typu UE (moduł B, załącznik VII) z modułem C (załącznik VIII), pełne zapewnienie jakości (moduł H, załącznik IX) albo weryfikację jednostkową (moduł G, załącznik X). Każda przewiduje udział jednostki notyfikowanej; nie wystarczy wewnętrzna kontrola produkcji.',
+        short: 'Art. 25 ust. 2: procedura z udziałem jednostki notyfikowanej (moduł B z C, H albo G).',
         refs: ['art. 25 ust. 2', 'zał. I część A']
       });
     }
@@ -146,6 +161,7 @@
         tone: 'info',
         title: 'Kategoria z załącznika I część B — warunek dla wewnętrznej kontroli produkcji',
         text: 'Art. 25 ust. 3: moduł A (załącznik VI) jest dopuszczalny tylko wtedy, gdy produkt zaprojektowano i wytworzono zgodnie z normami zharmonizowanymi lub wspólnymi specyfikacjami właściwymi dla tej kategorii, obejmującymi wszystkie odpowiednie zasadnicze wymagania. W przeciwnym razie stosuje się moduł B+C, H albo G, czyli z udziałem jednostki notyfikowanej.',
+        short: 'Art. 25 ust. 3: moduł A tylko przy zgodności z normami zharmonizowanymi lub wspólnymi specyfikacjami; inaczej udział jednostki notyfikowanej.',
         refs: ['art. 25 ust. 3', 'zał. I część B']
       });
     }
@@ -155,6 +171,7 @@
         tone: 'info',
         title: 'Produkt poza częścią A i B załącznika I',
         text: 'Art. 25 ust. 4: jeżeli produkt nie jest wymieniony ani w części A, ani w części B — moduł A.',
+        short: 'Art. 25 ust. 4: poza częścią A i B załącznika I — moduł A.',
         refs: ['art. 25 ust. 4']
       });
     }
@@ -164,6 +181,7 @@
         tone: 'info',
         title: 'Uczenie maszynowe w funkcjach bezpieczeństwa',
         text: 'Załącznik I część A pkt 5 i 6 oraz art. 25 ust. 2: wymagany udział jednostki notyfikowanej (zob. pytanie 2). Pytania 11 i 12 dotyczą takiej maszyny.',
+        short: 'Zał. I część A pkt 5 i 6 oraz art. 25 ust. 2: wymagany udział jednostki notyfikowanej.',
         refs: ['zał. I część A pkt 5', 'zał. I część A pkt 6', 'art. 25 ust. 2']
       });
     }
@@ -173,6 +191,7 @@
         tone: 'warn',
         title: 'Istotna modyfikacja — zakład jest uznawany za producenta',
         text: 'Art. 18: osobę dokonującą istotnej modyfikacji uznaje się za producenta; podlega obowiązkom producenta z art. 10 (dla całej maszyny albo — jeżeli modyfikacja wpływa na bezpieczeństwo wyłącznie części zespołu maszyn — dla tej części, jak wykazano w ocenie ryzyka), zapewnia zgodność z rozporządzeniem, oświadcza ją na swoją wyłączną odpowiedzialność i stosuje procedurę oceny zgodności z art. 25 ust. 2, 3 i 4. Zakład produkcyjny jest użytkownikiem profesjonalnym (art. 3 pkt 36), więc wyjątek dla użytkownika nieprofesjonalnego go nie dotyczy. Art. 18 stosuje się od 20 stycznia 2027 r.',
+        short: 'Art. 18: istotna modyfikacja — zakład jest uznawany za producenta (stosowanie od 20 stycznia 2027 r.).',
         refs: ['art. 18', 'art. 10', 'art. 25 ust. 2', 'art. 25 ust. 3', 'art. 25 ust. 4', 'art. 3 pkt 36', 'art. 54']
       });
     } else if (eff['4'] === 'tak' && eff['5'] === 'nie') {
@@ -181,6 +200,7 @@
         tone: 'info',
         title: 'Zmiana niewskazana jako istotna modyfikacja',
         text: 'Według odpowiedzi zmiana nie spełnia warunków z art. 3 pkt 16 (lit. a lub b), więc art. 18 nie jest tu uruchamiany. Warto utrzymać uzasadnienie tej oceny.',
+        short: 'Art. 3 pkt 16: według odpowiedzi to nie istotna modyfikacja — art. 18 nie jest uruchamiany.',
         refs: ['art. 3 pkt 16', 'art. 18']
       });
     }
@@ -245,8 +265,8 @@
     if (!outOfScope) {
       QUESTIONS.forEach(function (q) {
         var a = eff[q.id];
-        if (a === 'niewiem') {
-          var v = makeItem(q, a, 'niewiem');
+        if (a === 'niewiem' || (a === 'czesciowo' && q.kind !== 'obligation')) {
+          var v = makeItem(q, a, a === 'niewiem' ? 'niewiem' : 'czesciowo-kwal');
           v.flag = false;
           verify.push(v);
         }

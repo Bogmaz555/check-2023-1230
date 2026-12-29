@@ -71,11 +71,9 @@
    *  scenario   – pytanie o zdarzenie (modyfikacja), bez punktów,
    *  obligation – pytanie o obowiązek, punktowane.
    * critical – odpowiedź „Nie” = czerwona flaga (tylko pytania o obowiązki).
-   * allowed  – odpowiedzi dostępne w interfejsie i akceptowane przez silnik.
+   * allowed  – odpowiedzi dostępne w interfejsie i akceptowane przez silnik (przy każdym pytaniu wszystkie pięć).
    */
-  var FULL = ['tak', 'czesciowo', 'nie', 'niewiem'];
-  var FULL_NA = ['tak', 'czesciowo', 'nie', 'nd', 'niewiem'];
-  var YES_NO = ['tak', 'nie', 'niewiem'];
+  var ALL_ANSWERS = ['tak', 'czesciowo', 'nie', 'nd', 'niewiem'];
 
   var QUESTIONS = [
     {
@@ -84,7 +82,7 @@
       block: 1,
       kind: 'gate',
       critical: false,
-      allowed: YES_NO,
+      allowed: ALL_ANSWERS,
       title: 'Kwalifikacja produktu',
       short: 'Czy produkt jest maszyną, produktem powiązanym lub maszyną nieukończoną',
       text:
@@ -106,7 +104,7 @@
       block: 1,
       kind: 'class',
       critical: false,
-      allowed: YES_NO,
+      allowed: ALL_ANSWERS,
       title: 'Kategoria z załącznika I część A',
       short: 'Czy produkt należy do kategorii z załącznika I część A',
       text: 'Czy produkt należy do kategorii z załącznika I część A?',
@@ -125,7 +123,7 @@
       block: 1,
       kind: 'class',
       critical: false,
-      allowed: YES_NO,
+      allowed: ALL_ANSWERS,
       title: 'Kategoria z załącznika I część B',
       short: 'Czy produkt należy do kategorii z załącznika I część B',
       text:
@@ -148,7 +146,7 @@
       block: 2,
       kind: 'scenario',
       critical: false,
-      allowed: YES_NO,
+      allowed: ALL_ANSWERS,
       title: 'Zmiana po wprowadzeniu do obrotu',
       short: 'Czy zakład zmienił maszynę w sposób nieprzewidziany przez producenta',
       text:
@@ -167,7 +165,7 @@
       block: 2,
       kind: 'scenario',
       critical: false,
-      allowed: YES_NO,
+      allowed: ALL_ANSWERS,
       autoNaWhen: { id: '4', answer: 'nie' },
       title: 'Wpływ zmiany na bezpieczeństwo',
       short: 'Czy zmiana wpływa na bezpieczeństwo (istotna modyfikacja)',
@@ -192,7 +190,7 @@
       block: 3,
       kind: 'obligation',
       critical: true,
-      allowed: FULL,
+      allowed: ALL_ANSWERS,
       title: 'Instrukcja obsługi',
       short: 'Instrukcja obsługi i informacje z załącznika III (także cyfrowa)',
       text:
@@ -216,7 +214,7 @@
       block: 3,
       kind: 'obligation',
       critical: true,
-      allowed: FULL,
+      allowed: ALL_ANSWERS,
       title: 'Deklaracja zgodności UE',
       short: 'Deklaracja zgodności UE lub dostęp do niej (adres, kod)',
       text:
@@ -240,7 +238,7 @@
       block: 4,
       kind: 'obligation',
       critical: true,
-      allowed: FULL,
+      allowed: ALL_ANSWERS,
       title: 'Zabezpieczenie przed uszkodzeniem',
       short: 'Zabezpieczenie sprzętu i oprogramowania przed uszkodzeniem (pkt 1.1.9)',
       text:
@@ -262,7 +260,7 @@
       block: 4,
       kind: 'obligation',
       critical: true,
-      allowed: FULL,
+      allowed: ALL_ANSWERS,
       title: 'Bezpieczeństwo i niezawodność układów sterowania',
       short: 'Odporność układów sterowania na ingerencję i awarie (pkt 1.2.1)',
       text:
@@ -284,7 +282,7 @@
       block: 4,
       kind: 'obligation',
       critical: false,
-      allowed: FULL,
+      allowed: ALL_ANSWERS,
       title: 'Przerwa i wahania zasilania lub łączności',
       short: 'Przerwa, przywrócenie lub wahania zasilania i łączności (pkt 1.2.6)',
       text:
@@ -303,7 +301,7 @@
       block: 5,
       kind: 'class',
       critical: false,
-      allowed: YES_NO,
+      allowed: ALL_ANSWERS,
       title: 'Uczenie maszynowe w funkcjach bezpieczeństwa',
       short: 'Czy maszyna ma samozmieniające się zachowanie (uczenie maszynowe) w funkcjach bezpieczeństwa',
       text:
@@ -322,7 +320,7 @@
       block: 5,
       kind: 'obligation',
       critical: false,
-      allowed: FULL_NA,
+      allowed: ALL_ANSWERS,
       naHint: 'Wybierz „Nie dotyczy”, jeżeli maszyna nie ma samozmieniającego się zachowania ani logiki i nie działa na różnych poziomach autonomii.',
       title: 'Interfejs człowiek–maszyna',
       short: 'Interfejs człowiek–maszyna dostosowany do operatora (maszyna samouczna)',
@@ -342,7 +340,7 @@
       block: 5,
       kind: 'obligation',
       critical: false,
-      allowed: FULL_NA,
+      allowed: ALL_ANSWERS,
       naHint: 'Wybierz „Nie dotyczy”, jeżeli maszyna nie ma samozmieniającego się zachowania.',
       title: 'Granice funkcji bezpieczeństwa maszyny samouczącej się',
       short: 'Wartości graniczne, zakres działania i rejestracja decyzji (maszyna samouczna)',
@@ -365,7 +363,7 @@
       block: 5,
       kind: 'obligation',
       critical: false,
-      allowed: FULL_NA,
+      allowed: ALL_ANSWERS,
       naHint: 'Wybierz „Nie dotyczy”, jeżeli zakład nie używa autonomicznych maszyn mobilnych.',
       title: 'Autonomiczne maszyny mobilne',
       short: 'Funkcja nadzoru i ochrona przed częściami ruchomymi (autonomiczne maszyny mobilne)',
